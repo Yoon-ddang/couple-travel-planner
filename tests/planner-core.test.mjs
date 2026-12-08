@@ -291,3 +291,86 @@ test("Review regression: ignores unresolved stops with null coords instead of co
     ""
   );
 });
+
+// ===== Round 3 Slice 1 (Req 1): Parse Naver Map URL / coordinate text without embedded map =====
+test("Round 3 Req 1: parses Base62 coords from Naver directions URL and plain lat,lng input", () => {
+  const core = loadPlannerCore();
+
+  const fromNaver = core.parseNaverLocationInput(
+    "https://map.naver.com/p/directions/3z7pdb,2AF6nO,%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC,,/-/-/car"
+  );
+  assert.ok(fromNaver);
+  assert.ok(Math.abs(fromNaver.lat - 37.4009748) < 1e-6);
+  assert.ok(Math.abs(fromNaver.lng - 126.7335469) < 1e-6);
+
+  const fromLatLng = core.parseNaverLocationInput("37.4155602, 127.8235701");
+  assert.deepEqual(fromLatLng, { lat: 37.4155602, lng: 127.8235701, resolvedName: "" });
+
+  // Plain place/address string returns null so caller searches 1st match
+  assert.equal(core.parseNaverLocationInput("강원 원주시 지정면 오크밸리2길"), null);
+});
+
+// ===== Round 3 Slice 2 (Req 4): Edit registered place & sync renamed place in timetable =====
+test("Round 3 Req 4: updates place name, category, and manual memo while syncing timetable cells and clearing stale coords on rename", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    cells: {
+      "13:00__d1": { text: "관람", place: "뮤지엄산" },
+      "16:00__d1": { text: "체크인", place: "숲의 시간" }
+    },
+    places: [
+      { id: "p1", name: "뮤지엄산", category: "관광", memo: "", lat: 37.415, lng: 127.823, resolvedName: "뮤지엄산" },
+      { id: "p2", name: "숲의 시간", category: "숙소", memo: "" }
+    ]
+  };
+
+  // Rename + change category + add manual memo
+  const ok = core.updatePlace(trip, "p1", {
+    name: "원주 뮤지엄산",
+    category: "카페",
+    memo: "티켓 사전 예매"
+  });
+  assert.equal(ok, true);
+  assert.equal(trip.places[0].name, "원주 뮤지엄산");
+  assert.equal(trip.places[0].category, "카페");
+  assert.equal(trip.places[0].memo, "티켓 사전 예매");
+  assert.equal(trip.places[0].isManualMemo, true);
+  assert.equal(trip.places[0].lat, undefined);
+  assert.equal(trip.places[0].lng, undefined);
+  assert.equal(trip.cells["13:00__d1"].place, "원주 뮤지엄산");
+  assert.equal(trip.cells["16:00__d1"].place, "숲의 시간");
+
+  // Reject empty name or invalid category
+  assert.equal(core.updatePlace(trip, "p1", { name: "   ", category: "관광", memo: "" }), false);
+  assert.equal(core.updatePlace(trip, "p1", { name: "테스트", category: "잘못됨", memo: "" }), false);
+});
+
+// ===== Round 3 Slice 3 (Reqs 5 & 6): Show ONLY manual simple memos in Places panel =====
+test("Round 3 Reqs 5 & 6: hides legacy timetable-copied memos and placeholder text, showing only manual simple memos", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    cells: {
+      "08:00__d1": { text: "기상 및 출발", place: "서초 디벨리움 오피스텔" },
+      "13:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
+      "16:00__d1": { text: "체크인 및 휴식", place: "숲의 시간" }
+    },
+    places: [
+      // Legacy place whose memo was auto-copied from timetable cell text
+      { id: "p1", name: "서초 디벨리움 오피스텔", category: "기타", memo: "기상 및 출발" },
+      // Legacy place whose memo was default auto-placeholder
+      { id: "p2", name: "숲의 시간", category: "숙소", memo: "시간표에서 추가됨" },
+      // Manual memo entered in Places panel (legacy without flag, distinct from timetable text)
+      { id: "p3", name: "뮤지엄산", category: "관광", memo: "사전 예매 필수" },
+      // Explicit manual memo entered/edited in Places panel (shown even if text happens to match)
+      { id: "p4", name: "강릉 카페", category: "카페", memo: "오션뷰 창가 자리", isManualMemo: true },
+      // Legacy place whose memo was auto-copied from a different timetable cell text (after place was moved)
+      { id: "p5", name: "에코메트로3차더타워", category: "기타", memo: "기상 및 출발" }
+    ]
+  };
+
+  assert.equal(core.getVisiblePlaceMemo(trip, trip.places[0]), "");
+  assert.equal(core.getVisiblePlaceMemo(trip, trip.places[1]), "");
+  assert.equal(core.getVisiblePlaceMemo(trip, trip.places[2]), "사전 예매 필수");
+  assert.equal(core.getVisiblePlaceMemo(trip, trip.places[3]), "오션뷰 창가 자리");
+  assert.equal(core.getVisiblePlaceMemo(trip, trip.places[4]), "");
+});
