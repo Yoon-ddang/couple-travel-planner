@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
     :root {
       --bg-canvas: #faf8fc;
@@ -802,23 +804,41 @@
     .map-pill {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       align-self: flex-start;
       padding: 2px 9px;
       border-radius: var(--radius-pill);
-      background: var(--mint-bg);
-      border: 1px solid var(--mint-mid);
-      color: var(--mint-accent);
+      background: var(--lavender-bg);
+      border: 1px solid #d9ccf5;
+      color: var(--lavender-accent);
       font-size: 12px;
       font-weight: 500;
       text-decoration: none;
       max-width: 100%;
-      transition: background-color 0.14s ease, border-color 0.14s ease;
+      transition: filter 0.14s ease, border-color 0.14s ease;
     }
 
+    .map-pill[data-cat="맛집"] { background: var(--blush-bg); border-color: var(--blush-mid); color: var(--blush-deep); }
+    .map-pill[data-cat="카페"] { background: var(--butter-bg); border-color: #f2dc9b; color: var(--butter-accent); }
+    .map-pill[data-cat="숙소"] { background: var(--sky-bg); border-color: var(--sky-mid); color: var(--sky-accent); }
+    .map-pill[data-cat="관광"] { background: var(--mint-bg); border-color: var(--mint-mid); color: var(--mint-accent); }
+    .map-pill[data-cat="기타"] { background: var(--lavender-bg); border-color: #d9ccf5; color: var(--lavender-accent); }
+
     .map-pill:hover {
-      background: #d5f2e4;
-      border-color: var(--mint-accent);
+      filter: brightness(0.95);
+    }
+
+    .map-pill-cat {
+      font-size: 10.5px;
+      font-weight: 700;
+      opacity: 0.85;
+      flex-shrink: 0;
+    }
+
+    .map-pill-cat::after {
+      content: "·";
+      margin-left: 4px;
+      opacity: 0.65;
     }
 
     .map-pill-text {
@@ -968,7 +988,16 @@
       margin-bottom: 10px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
+    }
+
+    .route-day-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .route-day-badge {
@@ -984,7 +1013,13 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
+    }
+
+    .route-stop-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .route-stop-chip {
@@ -1001,8 +1036,8 @@
     }
 
     .route-stop-chip:hover {
-      border-color: var(--mint-accent);
-      background: #f6fcf9;
+      border-color: var(--blush-accent);
+      background: #fff9fb;
     }
 
     .route-order-num {
@@ -1030,24 +1065,109 @@
       color: var(--ink);
     }
 
-    .route-leg-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 9px;
-      border-radius: var(--radius-pill);
-      background: var(--mint-bg);
-      border: 1px solid var(--mint-mid);
-      color: var(--mint-accent);
-      font-size: 11.5px;
+    .route-arrow {
+      color: var(--muted);
+      font-size: 13px;
       font-weight: 600;
-      text-decoration: none;
-      transition: background-color 0.14s ease, border-color 0.14s ease;
+      padding: 0 2px;
+      user-select: none;
     }
 
-    .route-leg-link:hover {
-      background: #d5f2e4;
-      border-color: var(--mint-accent);
+    .route-pin-btn {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--butter-bg);
+      border: 1px solid #f2dc9b;
+      color: var(--butter-accent);
+    }
+
+    .route-pin-btn:hover {
+      background: #fcefb9;
+    }
+
+    .route-map-panel {
+      margin-top: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+
+    .route-map-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #ffffff;
+    }
+
+    .route-map-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .route-map-tab {
+      height: 28px;
+      padding: 0 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--line);
+      background: var(--bg-canvas);
+      color: var(--ink-secondary);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .route-map-tab.active {
+      background: var(--blush-bg);
+      border-color: var(--blush-accent);
+      color: var(--blush-deep);
+      font-weight: 600;
+    }
+
+    .route-map-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .route-map-canvas {
+      width: 100%;
+      height: 340px;
+      background: var(--bg-tint);
+      z-index: 1;
+    }
+
+    .route-marker-pin {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--blush-accent);
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(44, 42, 53, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--font-sans);
+    }
+
+    .pin-modal-map {
+      width: 100%;
+      height: 240px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line-strong);
+      margin-top: 8px;
     }
 
     .drag-hint {
@@ -1811,6 +1931,29 @@
     </div>
   </div>
 
+  <!-- ================= MODAL: CONFIRM PLACE LOCATION ================= -->
+  <div class="modal-backdrop" id="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 class="modal-title" id="pin-modal-title">장소 위치 확정</h2>
+        <button type="button" class="modal-close" data-close-modal="pin-modal" aria-label="닫기">×</button>
+      </div>
+      <p class="sync-card-desc" id="pin-modal-desc">
+        도로명 주소나 인근 지명으로 검색(1순위 자동 확정)하거나, 아래 지도를 클릭해 위치를 한 번 지정하면 길찾기 동선에 자동 반영돼요.
+      </p>
+      <form id="pin-search-form" style="display:flex; gap:6px; margin-bottom:10px;">
+        <input type="text" id="pin-search-input" class="field-input" style="flex:1;" placeholder="도로명 주소 또는 인근 지명 (예: 원주시 지정면 오크밸리2길)" />
+        <button type="submit" class="btn btn-sky btn-sm" style="height:38px;">검색</button>
+      </form>
+      <div id="pin-modal-status" class="trip-caption-hint" style="margin-bottom:6px;"></div>
+      <div id="pin-modal-map" class="pin-modal-map"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-soft" data-close-modal="pin-modal">취소</button>
+        <button type="button" class="btn btn-primary" id="btn-save-pin">이 위치로 확정</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toast-wrap" aria-live="polite"></div>
 
@@ -1833,14 +1976,37 @@
         return `https://map.naver.com/p/search/${encodeURIComponent(trimmed)}`;
       }
 
-      function getNaverDirectionUrl(fromPlace, toPlace) {
-        const from = String(fromPlace || "").trim();
-        const to = String(toPlace || "").trim();
-        if (!from || !to) return "";
-        if (isHttpUrl(from) || isHttpUrl(to) || from === "네이버 지도 링크" || to === "네이버 지도 링크") {
-          return "https://map.naver.com/p/directions";
+      const BASE62_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+      function encodeNaverCoord(degree) {
+        let value = Math.round((Number(degree) + 200) * 1e7);
+        if (!Number.isFinite(value) || value <= 0) return "";
+        let encoded = "";
+        while (value > 0) {
+          encoded = BASE62_ALPHABET[value % 62] + encoded;
+          value = Math.floor(value / 62);
         }
-        return `https://m.map.naver.com/route.nhn?menu=route&sname=${encodeURIComponent(from)}&ename=${encodeURIComponent(to)}&pathType=0&showMap=true`;
+        return encoded;
+      }
+
+      function formatNaverPoint(stop) {
+        const lngTok = encodeNaverCoord(stop.lng);
+        const latTok = encodeNaverCoord(stop.lat);
+        const label = encodeURIComponent(String(stop.displayName || stop.place || "").trim());
+        return `${lngTok},${latTok},${label},,`;
+      }
+
+      function buildMultiWaypointNaverUrl(stops) {
+        if (!Array.isArray(stops)) return "";
+        const valid = stops.filter(
+          (s) => s && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng))
+        );
+        if (valid.length < 2) return "";
+        const startSeg = formatNaverPoint(valid[0]);
+        const goalSeg = formatNaverPoint(valid[valid.length - 1]);
+        const middle = valid.slice(1, -1).slice(0, 5);
+        const wpSeg = middle.length > 0 ? middle.map(formatNaverPoint).join(":") : "-";
+        return `https://map.naver.com/p/directions/${startSeg}/${goalSeg}/${wpSeg}/car`;
       }
 
       function findRegisteredPlace(trip, placeInput) {
@@ -1900,7 +2066,7 @@
               : `place_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
             name: place,
             category: "기타",
-            memo: text || "시간표에서 추가됨"
+            memo: ""
           };
           trip.places.push(newPlace);
           return { addedPlace: newPlace };
@@ -1928,6 +2094,30 @@
         };
       }
 
+      function pickFirstResolvedPlace(candidates) {
+        if (!Array.isArray(candidates) || candidates.length === 0) return null;
+        for (const item of candidates) {
+          if (!item || typeof item !== "object") continue;
+          const lat = Number(item.lat !== undefined ? item.lat : item.y);
+          const lng = Number(item.lng !== undefined ? item.lng : (item.lon !== undefined ? item.lon : item.x));
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+          const rawName = item.resolvedName || item.place_name || item.name || item.display_name || "";
+          const resolvedName = String(rawName).split(",")[0].trim();
+          return { lat, lng, resolvedName };
+        }
+        return null;
+      }
+
+      function applyResolvedPlaceToTrip(trip, placeName, resolved) {
+        if (!resolved || !Number.isFinite(resolved.lat) || !Number.isFinite(resolved.lng)) return false;
+        const target = findRegisteredPlace(trip, placeName);
+        if (!target) return false;
+        target.lat = resolved.lat;
+        target.lng = resolved.lng;
+        if (resolved.resolvedName) target.resolvedName = resolved.resolvedName;
+        return true;
+      }
+
       function buildTripRoutes(trip) {
         if (!trip || !Array.isArray(trip.days) || !Array.isArray(trip.times)) return [];
         const cells = trip.cells || {};
@@ -1946,6 +2136,8 @@
               prev.endTime = timeStr;
             } else {
               const registered = findRegisteredPlace(trip, place);
+              const lat = registered && Number.isFinite(Number(registered.lat)) ? Number(registered.lat) : null;
+              const lng = registered && Number.isFinite(Number(registered.lng)) ? Number(registered.lng) : null;
               rawStops.push({
                 _key: key,
                 startTime: timeStr,
@@ -1953,13 +2145,14 @@
                 place,
                 displayName: getPlaceDisplayName(place, (registered && registered.memo) || text),
                 category: (registered && registered.category) || "기타",
-                mapUrl: getNaverMapUrl(place)
+                mapUrl: getNaverMapUrl(place),
+                lat,
+                lng
               });
             }
           });
 
           const stops = rawStops.map((stop, idx) => {
-            const next = rawStops[idx + 1];
             const timeRange = stop.startTime === stop.endTime
               ? stop.startTime
               : `${stop.startTime}~${stop.endTime}`;
@@ -1970,14 +2163,19 @@
               displayName: stop.displayName,
               category: stop.category,
               mapUrl: stop.mapUrl,
-              nextDirectionUrl: next ? getNaverDirectionUrl(stop.displayName, next.displayName) : ""
+              lat: stop.lat,
+              lng: stop.lng
             };
           });
+
+          const resolvedStopCount = stops.filter((s) => s.lat !== null && s.lng !== null).length;
 
           return {
             dayId: day.id,
             dayLabel: day.label,
-            stops
+            stops,
+            resolvedStopCount,
+            routeNaverUrl: buildMultiWaypointNaverUrl(stops)
           };
         });
       }
@@ -1986,7 +2184,8 @@
         CATEGORIES,
         isHttpUrl,
         getNaverMapUrl,
-        getNaverDirectionUrl,
+        encodeNaverCoord,
+        buildMultiWaypointNaverUrl,
         findRegisteredPlace,
         getPlaceDisplayName,
         getSelectablePlaces,
@@ -1994,6 +2193,8 @@
         saveScheduleCell,
         updatePlaceCategory,
         computeDragScroll,
+        pickFirstResolvedPlace,
+        applyResolvedPlaceToTrip,
         buildTripRoutes
       };
     })();
@@ -2059,8 +2260,8 @@
                 "11:00__d2": { text: "체크아웃", place: "" }
               },
               places: [
-                { id: "p1", name: "소래포구", category: "기타", memo: "출발지" },
-                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람" }
+                { id: "p1", name: "소래포구", category: "기타", memo: "출발지", lat: 37.4009748, lng: 126.7335469, resolvedName: "소래포구" },
+                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
               ]
             }
           ]
@@ -2080,6 +2281,16 @@
       let lastTableScrollLeft = 0;
       let activeDragScroll = null;
       let suppressNextCellClick = false;
+      let activeRouteMapDayId = null;
+      let routeMapInstance = null;
+      let routeMapLayerGroup = null;
+      let pinMapInstance = null;
+      let pinMapMarker = null;
+      let pinTargetPlaceName = "";
+      let pinSelectedCoords = null;
+      const attemptedGeocodeKeys = new Set();
+      const osrmRouteCache = new Map();
+      let isResolvingPlaces = false;
 
       // ================= DOM REFS =================
       const lockScreen = document.getElementById("lock-screen");
@@ -2626,15 +2837,15 @@
                   }
                   ${hasPlace ? `
                     <div class="slot-place-row">
-                      <span class="place-cat place-cat-sm" data-cat="${escapeHtml(placeCategory)}">${escapeHtml(placeCategory)}</span>
                       <a
                         href="${escapeHtml(mapHref)}"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="map-pill"
+                        data-cat="${escapeHtml(placeCategory)}"
                         title="네이버 지도에서 '${escapeHtml(placeDisplay)}' 열기"
                       >
-                        <span class="naver-badge-n">N</span>
+                        <span class="map-pill-cat">${escapeHtml(placeCategory)}</span>
                         <span class="map-pill-text">${escapeHtml(placeDisplay)}</span>
                       </a>
                     </div>
@@ -3016,6 +3227,251 @@
         commitActiveCellIfAny(true);
       });
 
+      async function geocodeFirstMatch(query) {
+        const clean = String(query || "").trim();
+        if (!clean || Core.isHttpUrl(clean)) return null;
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=kr&accept-language=ko&q=${encodeURIComponent(clean)}`;
+          const res = await fetch(url, { headers: { Accept: "application/json" } });
+          if (!res.ok) return null;
+          const results = await res.json();
+          return Core.pickFirstResolvedPlace(results);
+        } catch {
+          return null;
+        }
+      }
+
+      async function autoResolveTripPlaces(trip) {
+        if (!trip || !Array.isArray(trip.places) || isResolvingPlaces) return;
+        const missing = trip.places.filter((p) => {
+          const hasCoords = Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
+          const key = `${trip.id}::${String(p.name || "").trim().toLowerCase()}`;
+          return !hasCoords && p.name && !Core.isHttpUrl(p.name) && !attemptedGeocodeKeys.has(key);
+        });
+        if (missing.length === 0) return;
+
+        isResolvingPlaces = true;
+        let updatedAny = false;
+        try {
+          for (const place of missing) {
+            const key = `${trip.id}::${String(place.name || "").trim().toLowerCase()}`;
+            attemptedGeocodeKeys.add(key);
+            const resolved = await geocodeFirstMatch(place.name);
+            if (resolved && Core.applyResolvedPlaceToTrip(trip, place.name, resolved)) {
+              updatedAny = true;
+            }
+          }
+        } finally {
+          isResolvingPlaces = false;
+        }
+        if (updatedAny) {
+          scheduleSave();
+          renderRouteSection();
+        }
+      }
+
+      function formatDriveSummary(distanceMeters, durationSeconds) {
+        const km = (distanceMeters / 1000).toFixed(1);
+        const totalMin = Math.max(1, Math.round(durationSeconds / 60));
+        const hrs = Math.floor(totalMin / 60);
+        const mins = totalMin % 60;
+        const timeText = hrs > 0 ? `${hrs}시간 ${mins}분` : `${mins}분`;
+        return `총 ${km}km · 자동차 약 ${timeText}`;
+      }
+
+      async function fetchOsrmDrivingRoute(stops) {
+        if (stops.length < 2) return null;
+        const coordStr = stops.map((s) => `${s.lng},${s.lat}`).join(";");
+        if (osrmRouteCache.has(coordStr)) return osrmRouteCache.get(coordStr);
+        try {
+          const res = await fetch(
+            `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`
+          );
+          if (!res.ok) return null;
+          const data = await res.json();
+          const route = data && data.routes && data.routes[0];
+          if (!route || !route.geometry || !Array.isArray(route.geometry.coordinates)) return null;
+          const result = {
+            latLngs: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+            distance: route.distance,
+            duration: route.duration
+          };
+          osrmRouteCache.set(coordStr, result);
+          return result;
+        } catch {
+          return null;
+        }
+      }
+
+      async function renderEmbeddedRouteMap(dayRoute) {
+        const canvas = document.getElementById("route-map-canvas");
+        const summaryEl = document.getElementById("route-map-summary");
+        if (!canvas) return;
+
+        if (routeMapInstance) {
+          routeMapInstance.remove();
+          routeMapInstance = null;
+          routeMapLayerGroup = null;
+        }
+
+        if (typeof globalThis.L === "undefined") {
+          if (summaryEl) summaryEl.textContent = "지도 라이브러리를 불러오는 중이에요";
+          return;
+        }
+
+        const resolvedStops = dayRoute.stops.filter((s) => s.lat !== null && s.lng !== null);
+        const map = globalThis.L.map(canvas, { scrollWheelZoom: false });
+        routeMapInstance = map;
+        globalThis.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap",
+          maxZoom: 18
+        }).addTo(map);
+        routeMapLayerGroup = globalThis.L.layerGroup().addTo(map);
+
+        if (resolvedStops.length === 0) {
+          map.setView([36.8, 127.8], 7);
+          if (summaryEl) summaryEl.textContent = "장소 위치를 확정하면 이곳에 경유지 동선 지도가 표시돼요";
+          return;
+        }
+
+        const bounds = [];
+        resolvedStops.forEach((stop) => {
+          bounds.push([stop.lat, stop.lng]);
+          const icon = globalThis.L.divIcon({
+            className: "",
+            html: `<div class="route-marker-pin">${stop.order}</div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+          });
+          const popupHtml = `
+            <div style="font-family:var(--font-sans); font-size:12.5px; line-height:1.45;">
+              <strong>${stop.order}. ${escapeHtml(stop.displayName)}</strong><br/>
+              <span style="color:#7a7787;">${escapeHtml(stop.timeRange)} · ${escapeHtml(stop.category)}</span><br/>
+              <a href="${escapeHtml(stop.mapUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1d8a55; font-weight:600;">네이버 지도 열기 ↗</a>
+            </div>
+          `;
+          globalThis.L.marker([stop.lat, stop.lng], { icon }).bindPopup(popupHtml).addTo(routeMapLayerGroup);
+        });
+
+        if (bounds.length === 1) {
+          map.setView(bounds[0], 13);
+          if (summaryEl) summaryEl.textContent = "출발·도착 2곳 이상 위치가 확정되면 도로 경로가 그려져요";
+          return;
+        }
+
+        map.fitBounds(bounds, { padding: [36, 36] });
+        if (summaryEl) summaryEl.textContent = "도로 경로 계산 중...";
+
+        const osrm = await fetchOsrmDrivingRoute(resolvedStops);
+        if (routeMapInstance !== map) return;
+
+        if (osrm && osrm.latLngs.length > 1) {
+          globalThis.L.polyline(osrm.latLngs, {
+            color: "#e06d94",
+            weight: 4,
+            opacity: 0.9
+          }).addTo(routeMapLayerGroup);
+          map.fitBounds(osrm.latLngs, { padding: [32, 32] });
+          if (summaryEl) summaryEl.textContent = formatDriveSummary(osrm.distance, osrm.duration);
+        } else {
+          globalThis.L.polyline(bounds, {
+            color: "#e06d94",
+            weight: 3,
+            dashArray: "6 6",
+            opacity: 0.85
+          }).addTo(routeMapLayerGroup);
+          if (summaryEl) summaryEl.textContent = `${resolvedStops.length}곳 직선 동선 표시 중`;
+        }
+      }
+
+      function openPinModal(placeName) {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        const registered = Core.findRegisteredPlace(trip, placeName);
+        pinTargetPlaceName = placeName;
+        pinSelectedCoords = registered && Number.isFinite(Number(registered.lat)) && Number.isFinite(Number(registered.lng))
+          ? { lat: Number(registered.lat), lng: Number(registered.lng), resolvedName: registered.resolvedName || placeName }
+          : null;
+
+        const titleEl = document.getElementById("pin-modal-title");
+        const inputEl = document.getElementById("pin-search-input");
+        const statusEl = document.getElementById("pin-modal-status");
+        titleEl.textContent = `"${Core.getPlaceDisplayName(placeName, registered ? registered.memo : "")}" 위치 확정`;
+        inputEl.value = Core.isHttpUrl(placeName) ? (registered ? registered.memo || "" : "") : placeName;
+        statusEl.textContent = pinSelectedCoords
+          ? `현재 좌표: ${pinSelectedCoords.lat.toFixed(5)}, ${pinSelectedCoords.lng.toFixed(5)}`
+          : "주소를 검색하거나 지도를 클릭해 위치를 찍어 주세요";
+
+        openModal("pin-modal");
+
+        setTimeout(() => {
+          const mapEl = document.getElementById("pin-modal-map");
+          if (!mapEl || typeof globalThis.L === "undefined") return;
+          if (pinMapInstance) {
+            pinMapInstance.remove();
+            pinMapInstance = null;
+            pinMapMarker = null;
+          }
+          const initialCenter = pinSelectedCoords ? [pinSelectedCoords.lat, pinSelectedCoords.lng] : [37.5, 127.5];
+          const initialZoom = pinSelectedCoords ? 14 : 7;
+          pinMapInstance = globalThis.L.map(mapEl).setView(initialCenter, initialZoom);
+          globalThis.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap",
+            maxZoom: 18
+          }).addTo(pinMapInstance);
+
+          if (pinSelectedCoords) {
+            pinMapMarker = globalThis.L.marker(initialCenter).addTo(pinMapInstance);
+          }
+
+          pinMapInstance.on("click", (ev) => {
+            pinSelectedCoords = {
+              lat: Number(ev.latlng.lat.toFixed(7)),
+              lng: Number(ev.latlng.lng.toFixed(7)),
+              resolvedName: pinTargetPlaceName
+            };
+            if (pinMapMarker) pinMapMarker.setLatLng(ev.latlng);
+            else pinMapMarker = globalThis.L.marker(ev.latlng).addTo(pinMapInstance);
+            statusEl.textContent = `선택된 위치: ${pinSelectedCoords.lat.toFixed(5)}, ${pinSelectedCoords.lng.toFixed(5)}`;
+          });
+        }, 60);
+      }
+
+      document.getElementById("pin-search-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const query = document.getElementById("pin-search-input").value.trim();
+        const statusEl = document.getElementById("pin-modal-status");
+        if (!query) return;
+        statusEl.textContent = "검색 중...";
+        const resolved = await geocodeFirstMatch(query);
+        if (!resolved) {
+          statusEl.textContent = "검색 결과가 없어요. 인근 도로명 주소로 검색하거나 아래 지도를 직접 클릭해 주세요.";
+          return;
+        }
+        pinSelectedCoords = resolved;
+        statusEl.textContent = `1순위 장소 확정됨: ${resolved.resolvedName || query} (${resolved.lat.toFixed(5)}, ${resolved.lng.toFixed(5)})`;
+        if (pinMapInstance) {
+          const latlng = [resolved.lat, resolved.lng];
+          pinMapInstance.setView(latlng, 15);
+          if (pinMapMarker) pinMapMarker.setLatLng(latlng);
+          else pinMapMarker = globalThis.L.marker(latlng).addTo(pinMapInstance);
+        }
+      });
+
+      document.getElementById("btn-save-pin").addEventListener("click", () => {
+        const trip = getActiveTrip();
+        if (!trip || !pinTargetPlaceName || !pinSelectedCoords) {
+          showToast("먼저 주소를 검색하거나 지도에서 위치를 클릭해 주세요");
+          return;
+        }
+        if (Core.applyResolvedPlaceToTrip(trip, pinTargetPlaceName, pinSelectedCoords)) {
+          scheduleSave();
+          closeModal("pin-modal");
+          renderRouteSection();
+          showToast("장소 위치를 확정해 동선 지도에 반영했어요");
+        }
+      });
+
       function renderRouteSection() {
         const trip = getActiveTrip();
         if (!trip) {
@@ -3027,11 +3483,15 @@
         const daysWithStops = routes.filter((r) => r.stops.length > 0);
 
         if (daysWithStops.length === 0) {
+          if (routeMapInstance) {
+            routeMapInstance.remove();
+            routeMapInstance = null;
+          }
           routeSection.innerHTML = `
             <div class="section-head" style="margin-bottom:8px;">
               <div>
                 <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
-                <p class="section-sub">시간표에 장소를 입력하면 날짜·시간 순서대로 이동 동선과 구간 길찾기 링크가 표시돼요</p>
+                <p class="section-sub">시간표에 장소를 입력하면 일정 순서대로 경유지 길찾기 동선과 지도가 바로 표시돼요</p>
               </div>
             </div>
             <div class="place-empty">아직 시간표에 등록된 장소가 없어요.</div>
@@ -3039,54 +3499,101 @@
           return;
         }
 
+        if (!daysWithStops.some((d) => d.dayId === activeRouteMapDayId)) {
+          activeRouteMapDayId = daysWithStops[0].dayId;
+        }
+        const selectedDayRoute = daysWithStops.find((d) => d.dayId === activeRouteMapDayId) || daysWithStops[0];
+
         const blocksHtml = daysWithStops.map((dayRoute) => {
-          const flowHtml = dayRoute.stops.map((stop) => `
-            <a
-              href="${escapeHtml(stop.mapUrl)}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="route-stop-chip"
-              title="네이버 지도에서 '${escapeHtml(stop.displayName)}' 열기"
-            >
-              <span class="route-order-num">${stop.order}</span>
-              <span class="route-stop-time">${escapeHtml(stop.timeRange)}</span>
-              <span class="route-stop-name">${escapeHtml(stop.displayName)}</span>
-              <span class="place-cat place-cat-sm" data-cat="${escapeHtml(stop.category)}">${escapeHtml(stop.category)}</span>
-            </a>
-            ${stop.nextDirectionUrl ? `
-              <a
-                href="${escapeHtml(stop.nextDirectionUrl)}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="route-leg-link"
-                title="네이버 지도에서 구간 길찾기"
-              >
-                <span class="naver-badge-n">N</span>
-                길찾기 →
-              </a>
-            ` : ""}
-          `).join("");
+          const flowHtml = dayRoute.stops.map((stop, idx) => {
+            const hasCoords = stop.lat !== null && stop.lng !== null;
+            return `
+              <span class="route-stop-wrap">
+                <a
+                  href="${escapeHtml(stop.mapUrl)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="route-stop-chip"
+                  title="네이버 지도에서 '${escapeHtml(stop.displayName)}' 열기"
+                >
+                  <span class="route-order-num">${stop.order}</span>
+                  <span class="route-stop-time">${escapeHtml(stop.timeRange)}</span>
+                  <span class="route-stop-name">${escapeHtml(stop.displayName)}</span>
+                  <span class="place-cat place-cat-sm" data-cat="${escapeHtml(stop.category)}">${escapeHtml(stop.category)}</span>
+                </a>
+                ${!hasCoords ? `<button type="button" class="route-pin-btn" data-pin-place="${escapeHtml(stop.place)}" title="지도로 위치 지정">위치 지정</button>` : ""}
+              </span>
+              ${idx < dayRoute.stops.length - 1 ? `<span class="route-arrow" aria-hidden="true">→</span>` : ""}
+            `;
+          }).join("");
+
+          const naverAllBtnHtml = dayRoute.routeNaverUrl
+            ? `<a href="${escapeHtml(dayRoute.routeNaverUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-mint btn-sm">네이버 지도 경유지 길찾기 열기 ↗</a>`
+            : (dayRoute.stops.length >= 2
+              ? `<span class="trip-caption-hint">미확정 장소의 '위치 지정'을 누르면 네이버 경유지 길찾기가 활성화돼요</span>`
+              : "");
 
           return `
             <div class="route-day-block">
               <div class="route-day-title">
-                <span class="route-day-badge">${escapeHtml(dayRoute.dayLabel)}</span>
-                <span>총 ${dayRoute.stops.length}곳 동선</span>
+                <div class="route-day-title-left">
+                  <span class="route-day-badge">${escapeHtml(dayRoute.dayLabel)}</span>
+                  <span>총 ${dayRoute.stops.length}곳 동선</span>
+                </div>
+                ${naverAllBtnHtml}
               </div>
               <div class="route-stops-flow">${flowHtml}</div>
             </div>
           `;
         }).join("");
 
+        const mapTabsHtml = daysWithStops.map((dayRoute) => `
+          <button
+            type="button"
+            class="route-map-tab${dayRoute.dayId === selectedDayRoute.dayId ? " active" : ""}"
+            data-route-map-day="${escapeHtml(dayRoute.dayId)}"
+          >
+            ${escapeHtml(dayRoute.dayLabel)}
+          </button>
+        `).join("");
+
+        const mapOpenBtnHtml = selectedDayRoute.routeNaverUrl
+          ? `<a href="${escapeHtml(selectedDayRoute.routeNaverUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">네이버 지도 전체 경유지 길찾기 ↗</a>`
+          : "";
+
         routeSection.innerHTML = `
           <div class="section-head">
             <div>
               <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
-              <p class="section-sub">시간표 일정 순서대로 자동 정렬돼요 · 장소를 누르면 지도, '길찾기'를 누르면 구간 경로가 열려요</p>
+              <p class="section-sub">시간표 일정 순서대로 출발지 · 경유지 · 도착지가 한 번에 연결돼요</p>
             </div>
           </div>
           <div class="route-day-list">${blocksHtml}</div>
+          <div class="route-map-panel">
+            <div class="route-map-toolbar">
+              <div class="route-map-tabs">${mapTabsHtml}</div>
+              <div class="route-map-meta">
+                <span id="route-map-summary">경로 불러오는 중...</span>
+                ${mapOpenBtnHtml}
+              </div>
+            </div>
+            <div id="route-map-canvas" class="route-map-canvas" aria-label="일정 순서 경유지 동선 지도"></div>
+          </div>
         `;
+
+        routeSection.querySelectorAll("[data-route-map-day]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeRouteMapDayId = btn.dataset.routeMapDay;
+            renderRouteSection();
+          });
+        });
+
+        routeSection.querySelectorAll("[data-pin-place]").forEach((btn) => {
+          btn.addEventListener("click", () => openPinModal(btn.dataset.pinPlace));
+        });
+
+        renderEmbeddedRouteMap(selectedDayRoute);
+        autoResolveTripPlaces(trip);
       }
 
       function renderPlacesPanel() {

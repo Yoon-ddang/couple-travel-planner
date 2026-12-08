@@ -19,7 +19,7 @@ function loadPlannerCore() {
 }
 
 // ===== Slice 1 (Req 1): Schedule-ordered Naver Map route generation =====
-test("Req 1: builds day-ordered Naver Map route, collapses consecutive identical places, and creates leg direction links", () => {
+test("Req 1: builds day-ordered Naver Map route, collapses consecutive identical places, and builds one unified multi-waypoint route URL per day", () => {
   const core = loadPlannerCore();
   const trip = {
     days: [
@@ -33,13 +33,14 @@ test("Req 1: builds day-ordered Naver Map route, collapses consecutive identical
       "13:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
       "14:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
       "15:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
-      "19:00__d1": { text: "소래포구 복귀", place: "소래포구" },
+      "19:00__d1": { text: "강릉 도착", place: "강릉역" },
       "12:00__d2": { text: "카페 방문", place: "안목해변" }
     },
     places: [
-      { id: "p1", name: "소래포구", category: "기타", memo: "출발지" },
-      { id: "p2", name: "뮤지엄산", category: "관광", memo: "관람" },
-      { id: "p3", name: "안목해변", category: "카페", memo: "커피" }
+      { id: "p1", name: "소래포구", category: "기타", memo: "출발지", lat: 37.4009748, lng: 126.7335469 },
+      { id: "p2", name: "뮤지엄산", category: "관광", memo: "관람", lat: 37.4155602, lng: 127.8235701 },
+      { id: "p3", name: "강릉역", category: "기타", memo: "", lat: 37.7645688, lng: 128.8995705 },
+      { id: "p4", name: "안목해변", category: "카페", memo: "커피" }
     ]
   };
 
@@ -59,23 +60,24 @@ test("Req 1: builds day-ordered Naver Map route, collapses consecutive identical
     [
       { order: 1, timeRange: "08:00", place: "소래포구", category: "기타" },
       { order: 2, timeRange: "13:00~15:00", place: "뮤지엄산", category: "관광" },
-      { order: 3, timeRange: "19:00", place: "소래포구", category: "기타" }
+      { order: 3, timeRange: "19:00", place: "강릉역", category: "기타" }
     ]
   );
 
+  // Per-leg direction links must be removed (Req 5)
+  assert.equal(routes[0].stops[0].nextDirectionUrl, undefined);
+
+  // One unified multi-waypoint Naver Map URL per day: /<START>/<GOAL>/<WAYPOINT>/car
   assert.equal(
-    routes[0].stops[0].mapUrl,
-    "https://map.naver.com/p/search/%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC"
+    routes[0].routeNaverUrl,
+    "https://map.naver.com/p/directions/3z7pdb,2AF6nO,%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC,,/3AAi1P,2AUmg0,%EA%B0%95%EB%A6%89%EC%97%AD,,/3zR8Rn,2AFIki,%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0,,/car"
   );
-  assert.equal(
-    routes[0].stops[0].nextDirectionUrl,
-    "https://m.map.naver.com/route.nhn?menu=route&sname=%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC&ename=%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0&pathType=0&showMap=true"
-  );
-  assert.equal(routes[0].stops[2].nextDirectionUrl, "");
+  assert.equal(routes[0].resolvedStopCount, 3);
 
   assert.equal(routes[1].dayLabel, "12/31 (목요일)");
   assert.equal(routes[1].stops.length, 1);
   assert.equal(routes[1].stops[0].category, "카페");
+  assert.equal(routes[1].routeNaverUrl, "");
 });
 
 // ===== Slice 2 (Req 2 & 3): Selectable registered places list & category lookup =====
@@ -126,11 +128,13 @@ test("Req 4: saving an unregistered place in timetable auto-adds it to places wi
   assert.equal(trip.places.length, 2);
   assert.equal(trip.places[1].name, "경포해변");
   assert.equal(trip.places[1].category, "기타");
+  assert.equal(trip.places[1].memo, "");
 
-  // Re-entering existing registered place must NOT duplicate or overwrite its category
+  // Re-entering existing registered place must NOT duplicate or overwrite its category or memo
   core.saveScheduleCell(trip, "13:00__d1", { text: "관람", place: "  뮤지엄산 " });
   assert.equal(trip.places.length, 2);
   assert.equal(trip.places[0].category, "관광");
+  assert.equal(trip.places[0].memo, "기존 등록");
 
   // Clearing cell removes it cleanly
   core.saveScheduleCell(trip, "12:00__d1", { text: "", place: "" });
@@ -186,8 +190,8 @@ test("Req 6: distinguishes click from horizontal drag using threshold and comput
   });
 });
 
-// ===== Review Regression: URL stop with memo resolves displayName for direction links =====
-test("Req 1 regression: uses registered memo displayName for direction URL when stop is a naver.me link", () => {
+// ===== Review Regression: URL stop with memo resolves displayName for unified route URL =====
+test("Req 1 regression: uses registered memo displayName for unified multi-waypoint URL when stop is a naver.me link", () => {
   const core = loadPlannerCore();
   const trip = {
     days: [{ id: "d1", label: "12/30 (수요일)" }],
@@ -197,8 +201,8 @@ test("Req 1 regression: uses registered memo displayName for direction URL when 
       "12:00__d1": { text: "관람", place: "뮤지엄산" }
     },
     places: [
-      { id: "p1", name: "https://naver.me/example1", category: "맛집", memo: "동화가든" },
-      { id: "p2", name: "뮤지엄산", category: "관광", memo: "" }
+      { id: "p1", name: "https://naver.me/example1", category: "맛집", memo: "동화가든", lat: 37.4009748, lng: 126.7335469 },
+      { id: "p2", name: "뮤지엄산", category: "관광", memo: "", lat: 37.4155602, lng: 127.8235701 }
     ]
   };
 
@@ -206,7 +210,67 @@ test("Req 1 regression: uses registered memo displayName for direction URL when 
   assert.equal(routes[0].stops[0].displayName, "동화가든");
   assert.equal(routes[0].stops[0].mapUrl, "https://naver.me/example1");
   assert.equal(
-    routes[0].stops[0].nextDirectionUrl,
-    "https://m.map.naver.com/route.nhn?menu=route&sname=%EB%8F%99%ED%99%94%EA%B0%80%EB%93%A0&ename=%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0&pathType=0&showMap=true"
+    routes[0].routeNaverUrl,
+    "https://map.naver.com/p/directions/3z7pdb,2AF6nO,%EB%8F%99%ED%99%94%EA%B0%80%EB%93%A0,,/3zR8Rn,2AFIki,%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0,,/-/car"
   );
+});
+
+// ===== Slice C (New Reqs 2, 4, 5): Base62 Naver coord encoding & multi-waypoint ':' separator =====
+test("New Reqs 2, 4, 5: encodes WGS84 coords to Naver Base62 and joins multiple waypoints with ':'", () => {
+  const core = loadPlannerCore();
+
+  assert.equal(core.encodeNaverCoord(126.7335469), "3z7pdb");
+  assert.equal(core.encodeNaverCoord(37.4009748), "2AF6nO");
+
+  const multiUrl = core.buildMultiWaypointNaverUrl([
+    { displayName: "소래포구", lat: 37.4009748, lng: 126.7335469 },
+    { displayName: "뮤지엄산", lat: 37.4155602, lng: 127.8235701 },
+    { displayName: "원주", lat: 37.3422186, lng: 127.9201621 },
+    { displayName: "강릉역", lat: 37.7645688, lng: 128.8995705 }
+  ]);
+  assert.equal(
+    multiUrl,
+    "https://map.naver.com/p/directions/3z7pdb,2AF6nO,%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC,,/3AAi1P,2AUmg0,%EA%B0%95%EB%A6%89%EC%97%AD,,/3zR8Rn,2AFIki,%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0,,:3zVc8J,2ACDx0,%EC%9B%90%EC%A3%BC,,/car"
+  );
+
+  // Fewer than 2 resolved stops returns empty string
+  assert.equal(core.buildMultiWaypointNaverUrl([{ displayName: "소래포구", lat: 37.4, lng: 126.7 }]), "");
+});
+
+// ===== Slice B (New Req 3): Pick first candidate when multiple places match and persist coordinates =====
+test("New Req 3: picks the first valid search result and persists resolved coordinates on the registered place", () => {
+  const core = loadPlannerCore();
+
+  const osmCandidates = [
+    { lat: "37.4155602", lon: "127.8235701", display_name: "뮤지엄산, 원주시, 강원특별자치도" },
+    { lat: "37.5000000", lon: "127.9000000", display_name: "뮤지엄산 주차장" }
+  ];
+  const firstOsm = core.pickFirstResolvedPlace(osmCandidates);
+  assert.deepEqual(firstOsm, {
+    lat: 37.4155602,
+    lng: 127.8235701,
+    resolvedName: "뮤지엄산"
+  });
+
+  const kakaoCandidates = [
+    { y: "37.484123", x: "127.015678", place_name: "서초 디벨리움 오피스텔" },
+    { y: "37.490000", x: "127.020000", place_name: "서초 디벨리움 별관" }
+  ];
+  const firstKakao = core.pickFirstResolvedPlace(kakaoCandidates);
+  assert.deepEqual(firstKakao, {
+    lat: 37.484123,
+    lng: 127.015678,
+    resolvedName: "서초 디벨리움 오피스텔"
+  });
+
+  assert.equal(core.pickFirstResolvedPlace([]), null);
+
+  const trip = {
+    places: [{ id: "p1", name: "뮤지엄산", category: "관광", memo: "" }]
+  };
+  const applied = core.applyResolvedPlaceToTrip(trip, "뮤지엄산", firstOsm);
+  assert.equal(applied, true);
+  assert.equal(trip.places[0].lat, 37.4155602);
+  assert.equal(trip.places[0].lng, 127.8235701);
+  assert.equal(trip.places[0].resolvedName, "뮤지엄산");
 });
