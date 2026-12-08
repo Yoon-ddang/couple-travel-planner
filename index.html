@@ -1926,6 +1926,11 @@
   <script id="planner-core">
     (() => {
       const CATEGORIES = ["관광", "맛집", "카페", "숙소", "기타"];
+      const DEFAULT_CATEGORY = "기타";
+      const LEGACY_AUTO_MEMO = "시간표에서 추가됨";
+      const BASE62_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+      const NAVER_COORD_OFFSET = 200;
+      const NAVER_COORD_SCALE = 1e7;
 
       function normalizePlaceKey(value) {
         return String(value || "").trim().toLowerCase();
@@ -1942,10 +1947,8 @@
         return `https://map.naver.com/p/search/${encodeURIComponent(trimmed)}`;
       }
 
-      const BASE62_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
       function encodeNaverCoord(degree) {
-        let value = Math.round((Number(degree) + 200) * 1e7);
+        let value = Math.round((Number(degree) + NAVER_COORD_OFFSET) * NAVER_COORD_SCALE);
         if (!Number.isFinite(value) || value <= 0) return "";
         let encoded = "";
         while (value > 0) {
@@ -1963,7 +1966,7 @@
           if (idx < 0) return null;
           value = value * 62 + idx;
         }
-        const deg = (value - 2000000000) / 1e7;
+        const deg = value / NAVER_COORD_SCALE - NAVER_COORD_OFFSET;
         return Number.isFinite(deg) ? deg : null;
       }
 
@@ -1971,19 +1974,19 @@
         const trimmed = String(input || "").trim();
         if (!trimmed) return null;
 
-        // 1. Plain "lat, lng" (Korea range: lat ~32..40, lng ~123..133)
+        // 1. Plain "lat, lng" or "lng, lat"
         const latLngMatch = trimmed.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
         if (latLngMatch) {
-          const a = Number(latLngMatch[1]);
-          const b = Number(latLngMatch[2]);
-          if (Number.isFinite(a) && Number.isFinite(b)) {
-            const isLngFirst = Math.abs(a) > 90 && Math.abs(b) <= 90;
-            return { lat: isLngFirst ? b : a, lng: isLngFirst ? a : b, resolvedName: "" };
+          const first = Number(latLngMatch[1]);
+          const second = Number(latLngMatch[2]);
+          if (Number.isFinite(first) && Number.isFinite(second)) {
+            const isLngFirst = Math.abs(first) > 90 && Math.abs(second) <= 90;
+            return { lat: isLngFirst ? second : first, lng: isLngFirst ? first : second, resolvedName: "" };
           }
         }
 
-        // 2. Naver directions URL containing Base62 lng,lat pair
-        const dirMatch = trimmed.match(/map\.naver\.com\/p\/directions\/([0-9a-zA-Z]{5,8}),([0-9a-zA-Z]{5,8})(?:,([^,/]*))?/);
+        // 2. Naver directions URL with Base62 lng,lat (supports /directions/<pt> or /directions/-/<pt>)
+        const dirMatch = trimmed.match(/map\.naver\.com\/p\/directions\/(?:-\/)?([0-9a-zA-Z]{5,8}),([0-9a-zA-Z]{5,8})(?:,([^,/]*))?/);
         if (dirMatch) {
           const lng = decodeNaverCoord(dirMatch[1]);
           const lat = decodeNaverCoord(dirMatch[2]);
@@ -2041,21 +2044,20 @@
         if (!trip || !Array.isArray(trip.places)) return [];
         const q = normalizePlaceKey(query);
         return trip.places
-          .filter((p) => {
-            if (!q) return true;
-            const visibleMemo = getVisiblePlaceMemo(trip, p);
-            const hay = `${p.name || ""} ${visibleMemo} ${p.category || ""}`.toLowerCase();
-            return hay.includes(q);
-          })
           .map((p) => {
             const visibleMemo = getVisiblePlaceMemo(trip, p);
             return {
               id: p.id,
               name: p.name,
               displayName: getPlaceDisplayName(p.name, visibleMemo),
-              category: p.category || "기타",
+              category: p.category || DEFAULT_CATEGORY,
               memo: visibleMemo
             };
+          })
+          .filter((item) => {
+            if (!q) return true;
+            const hay = `${item.name || ""} ${item.memo} ${item.category}`.toLowerCase();
+            return hay.includes(q);
           });
       }
 
@@ -2063,7 +2065,7 @@
         const trimmed = String(placeInput || "").trim();
         if (!trimmed) return "";
         const registered = findRegisteredPlace(trip, trimmed);
-        return (registered && registered.category) || "기타";
+        return (registered && registered.category) || DEFAULT_CATEGORY;
       }
 
       function saveScheduleCell(trip, cellKey, input, makeId) {
@@ -2083,7 +2085,7 @@
               ? makeId("place")
               : `place_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
             name: place,
-            category: "기타",
+            category: DEFAULT_CATEGORY,
             memo: "",
             isManualMemo: false
           };
@@ -2107,13 +2109,17 @@
         const target = trip.places.find((p) => p.id === placeId);
         if (!target) return false;
         const nextName = String(updates.name || "").trim();
-        const nextCategory = updates.category !== undefined ? updates.category : (target.category || "기타");
+        const nextCategory = updates.category !== undefined ? updates.category : (target.category || DEFAULT_CATEGORY);
         const nextMemo = updates.memo !== undefined ? String(updates.memo).trim() : String(target.memo || "").trim();
         if (!nextName || !CATEGORIES.includes(nextCategory)) return false;
 
         const oldKey = normalizePlaceKey(target.name);
         const newKey = normalizePlaceKey(nextName);
         if (oldKey !== newKey) {
+          const duplicateExists = trip.places.some(
+            (p) => p.id !== placeId && normalizePlaceKey(p.name) === newKey
+          );
+          if (duplicateExists) return false;
           Object.values(trip.cells || {}).forEach((cell) => {
             if (cell && normalizePlaceKey(cell.place) === oldKey) {
               cell.place = nextName;
@@ -2132,9 +2138,9 @@
       }
 
       function getVisiblePlaceMemo(trip, place) {
-        if (!place) return "";
+        if (!place || place.isManualMemo === false) return "";
         const memo = String(place.memo || "").trim();
-        if (!memo || memo === "시간표에서 추가됨") return "";
+        if (!memo || memo === LEGACY_AUTO_MEMO) return "";
         if (place.isManualMemo === true) return memo;
         const cells = (trip && trip.cells) || {};
         const copiedFromTimetable = Object.values(cells).some(
@@ -2199,6 +2205,7 @@
               prev.endTime = timeStr;
             } else {
               const registered = findRegisteredPlace(trip, place);
+              const visibleMemo = registered ? getVisiblePlaceMemo(trip, registered) : "";
               const lat = registered ? parseCoord(registered.lat) : null;
               const lng = registered ? parseCoord(registered.lng) : null;
               rawStops.push({
@@ -2206,8 +2213,8 @@
                 startTime: timeStr,
                 endTime: timeStr,
                 place,
-                displayName: getPlaceDisplayName(place, (registered && registered.memo) || text),
-                category: (registered && registered.category) || "기타",
+                displayName: getPlaceDisplayName(place, visibleMemo || text),
+                category: (registered && registered.category) || DEFAULT_CATEGORY,
                 mapUrl: getNaverMapUrl(place),
                 lat,
                 lng
@@ -2884,7 +2891,7 @@
             const registeredPlace = hasPlace ? Core.findRegisteredPlace(trip, cell.place) : null;
             const placeCategory = hasPlace ? Core.getPlaceCategoryForCell(trip, cell.place) : "";
             const placeDisplay = hasPlace
-              ? Core.getPlaceDisplayName(cell.place, registeredPlace ? registeredPlace.memo : "")
+              ? Core.getPlaceDisplayName(cell.place, registeredPlace ? Core.getVisiblePlaceMemo(trip, registeredPlace) : "")
               : "";
 
             return `
@@ -3290,6 +3297,16 @@
         return `${tripId}::${String(placeName || "").trim().toLowerCase()}`;
       }
 
+      function getPlaceSearchQuery(trip, placeOrName) {
+        if (typeof placeOrName === "string") {
+          const registered = Core.findRegisteredPlace(trip, placeOrName);
+          const visibleMemo = registered ? Core.getVisiblePlaceMemo(trip, registered) : "";
+          return Core.isHttpUrl(placeOrName) ? visibleMemo : placeOrName.trim();
+        }
+        const visibleMemo = Core.getVisiblePlaceMemo(trip, placeOrName);
+        return Core.isHttpUrl(placeOrName.name) ? visibleMemo : String(placeOrName.name || "").trim();
+      }
+
       async function geocodeFirstMatch(query) {
         const clean = String(query || "").trim();
         if (!clean || Core.isHttpUrl(clean)) return null;
@@ -3304,14 +3321,20 @@
         }
       }
 
+      async function resolveLocationQuery(rawInput, fallbackQuery = "") {
+        const parsedDirect = Core.parseNaverLocationInput(rawInput);
+        if (parsedDirect) return parsedDirect;
+        return geocodeFirstMatch(fallbackQuery || rawInput);
+      }
+
       async function autoResolveTripPlaces(trip) {
         if (!trip || !Array.isArray(trip.places) || isResolvingPlaces) return;
         const missing = trip.places.filter((p) => {
           const hasCoords = Core.parseCoord(p.lat) !== null && Core.parseCoord(p.lng) !== null;
-          const visibleMemo = Core.getVisiblePlaceMemo(trip, p);
-          const searchQuery = Core.isHttpUrl(p.name) ? visibleMemo : String(p.name || "").trim();
+          const hasDirectCoords = Boolean(Core.parseNaverLocationInput(p.name));
+          const searchQuery = getPlaceSearchQuery(trip, p);
           const key = placeGeocodeKey(trip.id, p.name);
-          return !hasCoords && Boolean(searchQuery) && !attemptedGeocodeKeys.has(key);
+          return !hasCoords && (hasDirectCoords || Boolean(searchQuery)) && !attemptedGeocodeKeys.has(key);
         });
         if (missing.length === 0) return;
 
@@ -3321,9 +3344,7 @@
           for (const place of missing) {
             const key = placeGeocodeKey(trip.id, place.name);
             attemptedGeocodeKeys.add(key);
-            const parsedDirect = Core.parseNaverLocationInput(place.name);
-            const searchQuery = Core.isHttpUrl(place.name) ? Core.getVisiblePlaceMemo(trip, place) : place.name;
-            const resolved = parsedDirect || await geocodeFirstMatch(searchQuery);
+            const resolved = await resolveLocationQuery(place.name, getPlaceSearchQuery(trip, place));
             if (resolved && Core.applyResolvedPlaceToTrip(trip, place.name, resolved)) {
               updatedAny = true;
             }
@@ -3352,7 +3373,7 @@
 
         titleEl.textContent = `"${displayName}" 네이버 지도 장소 확정`;
         linkEl.href = Core.getNaverMapUrl(placeName);
-        inputEl.value = Core.isHttpUrl(placeName) ? visibleMemo : placeName;
+        inputEl.value = getPlaceSearchQuery(trip, placeName);
         statusEl.textContent = "도로명 주소·지명을 입력하거나 네이버 길찾기 링크/좌표를 붙여넣고 확정하세요.";
 
         openModal("pin-modal");
@@ -3367,8 +3388,7 @@
         if (!trip || !pinModalState.placeName || !query) return;
 
         statusEl.textContent = "네이버 장소 위치 확인 중...";
-        const parsedDirect = Core.parseNaverLocationInput(query);
-        const resolved = parsedDirect || await geocodeFirstMatch(query);
+        const resolved = await resolveLocationQuery(query);
         if (!resolved) {
           statusEl.textContent = "위치를 찾지 못했어요. 위 버튼으로 네이버 지도에서 도로명 주소를 확인해 입력해 주세요.";
           return;
@@ -3592,6 +3612,8 @@
               scheduleSave();
               renderTripContent();
               showToast("가볼 곳 정보를 수정했어요");
+            } else {
+              showToast("이미 같은 이름의 장소가 등록되어 있거나 입력이 올바르지 않아요");
             }
           });
         });

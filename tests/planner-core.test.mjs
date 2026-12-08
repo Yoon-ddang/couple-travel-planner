@@ -303,6 +303,13 @@ test("Round 3 Req 1: parses Base62 coords from Naver directions URL and plain la
   assert.ok(Math.abs(fromNaver.lat - 37.4009748) < 1e-6);
   assert.ok(Math.abs(fromNaver.lng - 126.7335469) < 1e-6);
 
+  const fromGoalOnlyNaver = core.parseNaverLocationInput(
+    "https://map.naver.com/p/directions/-/3zR8Rn,2AFIki,%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0,,/-/car"
+  );
+  assert.ok(fromGoalOnlyNaver);
+  assert.ok(Math.abs(fromGoalOnlyNaver.lat - 37.4155602) < 1e-6);
+  assert.ok(Math.abs(fromGoalOnlyNaver.lng - 127.8235701) < 1e-6);
+
   const fromLatLng = core.parseNaverLocationInput("37.4155602, 127.8235701");
   assert.deepEqual(fromLatLng, { lat: 37.4155602, lng: 127.8235701, resolvedName: "" });
 
@@ -340,8 +347,9 @@ test("Round 3 Req 4: updates place name, category, and manual memo while syncing
   assert.equal(trip.cells["13:00__d1"].place, "원주 뮤지엄산");
   assert.equal(trip.cells["16:00__d1"].place, "숲의 시간");
 
-  // Reject empty name or invalid category
+  // Reject empty name, duplicate registered name, or invalid category
   assert.equal(core.updatePlace(trip, "p1", { name: "   ", category: "관광", memo: "" }), false);
+  assert.equal(core.updatePlace(trip, "p1", { name: "숲의 시간", category: "관광", memo: "" }), false);
   assert.equal(core.updatePlace(trip, "p1", { name: "테스트", category: "잘못됨", memo: "" }), false);
 });
 
@@ -364,7 +372,9 @@ test("Round 3 Reqs 5 & 6: hides legacy timetable-copied memos and placeholder te
       // Explicit manual memo entered/edited in Places panel (shown even if text happens to match)
       { id: "p4", name: "강릉 카페", category: "카페", memo: "오션뷰 창가 자리", isManualMemo: true },
       // Legacy place whose memo was auto-copied from a different timetable cell text (after place was moved)
-      { id: "p5", name: "에코메트로3차더타워", category: "기타", memo: "기상 및 출발" }
+      { id: "p5", name: "에코메트로3차더타워", category: "기타", memo: "기상 및 출발" },
+      // Explicit non-manual memo flag always stays hidden
+      { id: "p6", name: "소래포구", category: "기타", memo: "지워진 일정", isManualMemo: false }
     ]
   };
 
@@ -373,4 +383,5 @@ test("Round 3 Reqs 5 & 6: hides legacy timetable-copied memos and placeholder te
   assert.equal(core.getVisiblePlaceMemo(trip, trip.places[2]), "사전 예매 필수");
   assert.equal(core.getVisiblePlaceMemo(trip, trip.places[3]), "오션뷰 창가 자리");
   assert.equal(core.getVisiblePlaceMemo(trip, trip.places[4]), "");
+  assert.equal(core.getVisiblePlaceMemo(trip, trip.places[5]), "");
 });
