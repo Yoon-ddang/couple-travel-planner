@@ -1989,6 +1989,7 @@
     (() => {
       const CATEGORIES = ["관광", "맛집", "카페", "숙소", "마트", "기타"];
       const DEFAULT_CATEGORY = "기타";
+      const DEFAULT_LINK_LABEL = "네이버 지도 링크";
       const LEGACY_AUTO_MEMO = "시간표에서 추가됨";
       const BASE62_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
       const NAVER_COORD_OFFSET = 200;
@@ -2097,7 +2098,7 @@
       function getPlaceDisplayName(placeOrUrl, memo = "") {
         const trimmed = String(placeOrUrl || "").trim();
         if (isHttpUrl(trimmed)) {
-          return String(memo || "").trim() || "네이버 지도 링크";
+          return String(memo || "").trim() || DEFAULT_LINK_LABEL;
         }
         return trimmed;
       }
@@ -2300,46 +2301,45 @@
         "칼국수", "국밥", "냉면", "삼겹살", "갈비", "한우", "초밥", "횟집", "돈까스",
         "닭갈비", "감자옹심이", "장칼국수", "물회", "해물탕", "파스타", "피자", "라멘"
       ];
+      const BRANCH_HINT_PATTERN = /(?:본점|지점|분점|호점|점|동|읍|면|리|구|시|군)$/;
 
-      function inferPlaceDescription(displayName, category) {
-        const name = String(displayName || "").trim();
-        if (!name || isHttpUrl(name) || name === "네이버 지도 링크") return "";
-
-        const parenMatch = name.match(/\(([^)]+)\)/);
-        const hint = parenMatch ? parenMatch[1].trim() : "";
-
-        if (category === "맛집") {
+      const CATEGORY_DESCRIPTION_RULES = {
+        맛집(name, hint) {
           if (hint) return `대표메뉴: ${hint}`;
           const matchedFood = FOOD_KEYWORDS.find((kw) => name.includes(kw));
-          if (matchedFood) return `대표메뉴: ${matchedFood}`;
-          return "";
-        }
-
-        if (category === "관광") {
+          return matchedFood ? `대표메뉴: ${matchedFood}` : "";
+        },
+        관광(name, hint) {
           if (hint) return `${hint} 관광 명소`;
           if (name.includes("미술관") || name.includes("뮤지엄")) return "전시·건축 관람 미술관";
           if (name.includes("해변") || name.includes("해수욕장")) return "바다 산책 해변 명소";
           if (name.includes("공원") || name.includes("수목원")) return "자연 산책 힐링 공원";
           return "";
-        }
-
-        if (category === "마트") {
+        },
+        마트(name) {
           if (name.includes("하나로마트")) return "지역 농협 마트 · 장보기";
           if (name.includes("이마트") || name.includes("롯데마트") || name.includes("홈플러스")) {
             return "여행 장보기 대형마트";
           }
           return "여행 장보기 마트";
-        }
-
-        if (category === "카페") {
+        },
+        카페(_name, hint) {
           return hint ? `${hint} 카페` : "";
-        }
-
-        if (category === "숙소") {
+        },
+        숙소(_name, hint) {
           return hint ? `${hint} 숙소` : "";
         }
+      };
 
-        return "";
+      function inferPlaceDescription(displayName, category) {
+        const name = String(displayName || "").trim();
+        if (!name || isHttpUrl(name) || name === DEFAULT_LINK_LABEL) return "";
+        const rule = CATEGORY_DESCRIPTION_RULES[category];
+        if (!rule) return "";
+        const parenMatch = name.match(/\(([^)]+)\)/);
+        const rawHint = parenMatch ? parenMatch[1].trim() : "";
+        const hint = rawHint && !BRANCH_HINT_PATTERN.test(rawHint) ? rawHint : "";
+        return rule(name, hint);
       }
 
       function computeDragScroll(startX, currentX, startScrollLeft, threshold = 6) {
@@ -2533,7 +2533,7 @@
               },
               places: [
                 { id: "p1", name: "소래포구", category: "기타", memo: "출발지", isManualMemo: true, description: "인천 대표 수산물 어시장 · 포구", lat: 37.4009748, lng: 126.7335469, resolvedName: "소래포구" },
-                { id: "p2", name: "뮤지엄산", category: "관광", memo: "", isManualMemo: false, description: "안도 타다오 설계 전원형 미술관 · 명상관·빛의 공간", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
+                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람", isManualMemo: true, description: "안도 타다오 설계 전원형 미술관 · 명상관·빛의 공간", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
               ]
             }
           ]
@@ -3500,7 +3500,7 @@
         commitActiveCellIfAny(true);
       });
 
-      function placeGeocodeKey(tripId, placeName) {
+      function tripPlaceKey(tripId, placeName) {
         return `${tripId}::${String(placeName || "").trim().toLowerCase()}`;
       }
 
@@ -3540,7 +3540,7 @@
           const hasCoords = Core.parseFiniteNumber(p.lat) !== null && Core.parseFiniteNumber(p.lng) !== null;
           const hasDirectCoords = Boolean(Core.parseNaverLocationInput(p.name));
           const searchQuery = getPlaceSearchQuery(trip, p);
-          const key = placeGeocodeKey(trip.id, p.name);
+          const key = tripPlaceKey(trip.id, p.name);
           return !hasCoords && (hasDirectCoords || Boolean(searchQuery)) && !attemptedGeocodeKeys.has(key);
         });
         if (missing.length === 0) return;
@@ -3549,7 +3549,7 @@
         let updatedAny = false;
         try {
           for (const place of missing) {
-            const key = placeGeocodeKey(trip.id, place.name);
+            const key = tripPlaceKey(trip.id, place.name);
             attemptedGeocodeKeys.add(key);
             const resolved = await resolveLocationQuery(place.name, getPlaceSearchQuery(trip, place));
             if (resolved && Core.applyResolvedPlaceToTrip(trip, place.name, resolved)) {
@@ -3578,7 +3578,9 @@
           if (!top || !top.title) return "";
           const normQuery = clean.replace(/\s+/g, "").toLowerCase();
           const normTitle = top.title.replace(/\s+/g, "").toLowerCase();
-          if (!normTitle.includes(normQuery) && !normQuery.includes(normTitle)) return "";
+          const strongMatch = normTitle.includes(normQuery) ||
+            (normTitle.length >= Math.max(2, Math.ceil(normQuery.length * 0.6)) && normQuery.includes(normTitle));
+          if (!strongMatch) return "";
 
           const sumRes = await fetch(
             `https://ko.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(top.title)}`
@@ -3595,7 +3597,7 @@
         if (!trip || !Array.isArray(trip.places) || isFetchingDescriptions) return;
         const missing = trip.places.filter((p) => {
           const hasDesc = Boolean(p && p.description && String(p.description).trim());
-          const key = placeGeocodeKey(trip.id, p && p.name);
+          const key = `${tripPlaceKey(trip.id, p && p.name)}::${(p && p.category) || Core.DEFAULT_CATEGORY}`;
           return p && !hasDesc && !attemptedDescKeys.has(key);
         });
         if (missing.length === 0) return;
@@ -3604,16 +3606,17 @@
         let updatedAny = false;
         try {
           for (const place of missing) {
-            const key = placeGeocodeKey(trip.id, place.name);
+            const cat = place.category || Core.DEFAULT_CATEGORY;
+            const key = `${tripPlaceKey(trip.id, place.name)}::${cat}`;
             attemptedDescKeys.add(key);
             const visibleMemo = Core.getVisiblePlaceMemo(trip, place);
             const displayName = Core.getPlaceDisplayName(place.name, visibleMemo);
             let desc = "";
-            if (place.category === "관광") {
+            if (cat === "관광") {
               desc = await fetchKoreanWikiSummary(displayName);
             }
             if (!desc) {
-              desc = Core.inferPlaceDescription(displayName, place.category || Core.DEFAULT_CATEGORY);
+              desc = Core.inferPlaceDescription(displayName, cat);
             }
             if (desc && Core.applyPlaceDescription(trip, place.id, desc)) {
               updatedAny = true;
@@ -3973,11 +3976,17 @@
           form.addEventListener("submit", (e) => {
             e.preventDefault();
             const pid = form.dataset.savePlaceForm;
+            const prevPlace = (trip.places || []).find((p) => p.id === pid);
             const name = form.elements.name.value.trim();
             const category = form.elements.category.value;
-            const description = form.elements.description.value.trim();
+            const rawDesc = form.elements.description.value.trim();
             const memo = form.elements.memo.value.trim();
-            if (Core.updatePlace(trip, pid, { name, category, memo, description })) {
+            const renamed = prevPlace && prevPlace.name.trim().toLowerCase() !== name.toLowerCase();
+            const descUnchanged = prevPlace && String(prevPlace.description || "").trim() === rawDesc;
+            const payload = renamed && descUnchanged
+              ? { name, category, memo }
+              : { name, category, memo, description: rawDesc };
+            if (Core.updatePlace(trip, pid, payload)) {
               editingPlaceId = null;
               scheduleSave();
               renderTripContent();

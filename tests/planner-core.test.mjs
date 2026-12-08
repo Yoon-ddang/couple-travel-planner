@@ -461,8 +461,8 @@ test("Round 5 Slice 1: cleans citations/newlines and trims searched description 
 
   assert.equal(core.formatPlaceDescription(""), "");
   assert.equal(
-    core.formatPlaceDescription("뮤지엄 산은 강원특별자치도 원주시 지정면에 있는 전원형 미술관이다.[1]\n안도 타다오가 설계했다."),
-    "뮤지엄 산은 강원특별자치도 원주시 지정면에 있는 전원형 미술관이다."
+    core.formatPlaceDescription("뮤지엄산(영어: Museum SAN)은 원주시에 있는 전원형 미술관이다.[1]\n안도 타다오가 설계했다."),
+    "뮤지엄산은 원주시에 있는 전원형 미술관이다."
   );
   assert.equal(
     core.formatPlaceDescription("매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서 깔끔하게 말줄임표로 잘라야 합니다.", 25),
@@ -479,6 +479,7 @@ test("Round 5 Slice 2: infers signature menu or concise venue type from parenthe
   assert.equal(core.inferPlaceDescription("다온추어탕", "맛집"), "대표메뉴: 추어탕");
   assert.equal(core.inferPlaceDescription("소금산그랜드밸리 (출렁다리)", "관광"), "출렁다리 관광 명소");
   assert.equal(core.inferPlaceDescription("이마트 원주점", "마트"), "여행 장보기 대형마트");
+  assert.equal(core.inferPlaceDescription("본가 (원주점)", "맛집"), "");
   assert.equal(core.inferPlaceDescription("에코메트로3차더타워", "기타"), "");
 });
 
