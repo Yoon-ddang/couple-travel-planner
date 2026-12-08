@@ -1989,6 +1989,12 @@
         return encoded;
       }
 
+      function parseCoord(value) {
+        if (value === null || value === undefined || value === "") return null;
+        const n = Number(value);
+        return Number.isFinite(n) ? n : null;
+      }
+
       function formatNaverPoint(stop) {
         const lngTok = encodeNaverCoord(stop.lng);
         const latTok = encodeNaverCoord(stop.lat);
@@ -1999,7 +2005,7 @@
       function buildMultiWaypointNaverUrl(stops) {
         if (!Array.isArray(stops)) return "";
         const valid = stops.filter(
-          (s) => s && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng))
+          (s) => s && parseCoord(s.lat) !== null && parseCoord(s.lng) !== null
         );
         if (valid.length < 2) return "";
         const startSeg = formatNaverPoint(valid[0]);
@@ -2098,10 +2104,10 @@
         if (!Array.isArray(candidates) || candidates.length === 0) return null;
         for (const item of candidates) {
           if (!item || typeof item !== "object") continue;
-          const lat = Number(item.lat !== undefined ? item.lat : item.y);
-          const lng = Number(item.lng !== undefined ? item.lng : (item.lon !== undefined ? item.lon : item.x));
-          if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-          const rawName = item.resolvedName || item.place_name || item.name || item.display_name || "";
+          const lat = parseCoord(item.lat);
+          const lng = parseCoord(item.lon !== undefined ? item.lon : item.lng);
+          if (lat === null || lng === null) continue;
+          const rawName = item.display_name || item.resolvedName || "";
           const resolvedName = String(rawName).split(",")[0].trim();
           return { lat, lng, resolvedName };
         }
@@ -2109,11 +2115,14 @@
       }
 
       function applyResolvedPlaceToTrip(trip, placeName, resolved) {
-        if (!resolved || !Number.isFinite(resolved.lat) || !Number.isFinite(resolved.lng)) return false;
+        if (!resolved) return false;
+        const lat = parseCoord(resolved.lat);
+        const lng = parseCoord(resolved.lng);
+        if (lat === null || lng === null) return false;
         const target = findRegisteredPlace(trip, placeName);
         if (!target) return false;
-        target.lat = resolved.lat;
-        target.lng = resolved.lng;
+        target.lat = lat;
+        target.lng = lng;
         if (resolved.resolvedName) target.resolvedName = resolved.resolvedName;
         return true;
       }
@@ -2136,8 +2145,8 @@
               prev.endTime = timeStr;
             } else {
               const registered = findRegisteredPlace(trip, place);
-              const lat = registered && Number.isFinite(Number(registered.lat)) ? Number(registered.lat) : null;
-              const lng = registered && Number.isFinite(Number(registered.lng)) ? Number(registered.lng) : null;
+              const lat = registered ? parseCoord(registered.lat) : null;
+              const lng = registered ? parseCoord(registered.lng) : null;
               rawStops.push({
                 _key: key,
                 startTime: timeStr,
@@ -2168,13 +2177,10 @@
             };
           });
 
-          const resolvedStopCount = stops.filter((s) => s.lat !== null && s.lng !== null).length;
-
           return {
             dayId: day.id,
             dayLabel: day.label,
             stops,
-            resolvedStopCount,
             routeNaverUrl: buildMultiWaypointNaverUrl(stops)
           };
         });
@@ -2183,6 +2189,7 @@
       globalThis.PlannerCore = {
         CATEGORIES,
         isHttpUrl,
+        parseCoord,
         getNaverMapUrl,
         encodeNaverCoord,
         buildMultiWaypointNaverUrl,
@@ -2281,13 +2288,8 @@
       let lastTableScrollLeft = 0;
       let activeDragScroll = null;
       let suppressNextCellClick = false;
-      let activeRouteMapDayId = null;
-      let routeMapInstance = null;
-      let routeMapLayerGroup = null;
-      let pinMapInstance = null;
-      let pinMapMarker = null;
-      let pinTargetPlaceName = "";
-      let pinSelectedCoords = null;
+      const routeMapState = { dayId: null, map: null, layerGroup: null };
+      const pinModalState = { map: null, marker: null, placeName: "", coords: null };
       const attemptedGeocodeKeys = new Set();
       const osrmRouteCache = new Map();
       let isResolvingPlaces = false;
@@ -2631,6 +2633,7 @@
         renderScheduleSheet();
         renderRouteSection();
         renderPlacesPanel();
+        autoResolveTripPlaces(getActiveTrip());
       }
 
       function renderAll() {
@@ -3227,6 +3230,23 @@
         commitActiveCellIfAny(true);
       });
 
+      function placeGeocodeKey(tripId, placeName) {
+        return `${tripId}::${String(placeName || "").trim().toLowerCase()}`;
+      }
+
+      function attachOsmTileLayer(map) {
+        globalThis.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap",
+          maxZoom: 18
+        }).addTo(map);
+      }
+
+      function upsertPinMarker(latlng) {
+        if (!pinModalState.map) return;
+        if (pinModalState.marker) pinModalState.marker.setLatLng(latlng);
+        else pinModalState.marker = globalThis.L.marker(latlng).addTo(pinModalState.map);
+      }
+
       async function geocodeFirstMatch(query) {
         const clean = String(query || "").trim();
         if (!clean || Core.isHttpUrl(clean)) return null;
@@ -3244,9 +3264,10 @@
       async function autoResolveTripPlaces(trip) {
         if (!trip || !Array.isArray(trip.places) || isResolvingPlaces) return;
         const missing = trip.places.filter((p) => {
-          const hasCoords = Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
-          const key = `${trip.id}::${String(p.name || "").trim().toLowerCase()}`;
-          return !hasCoords && p.name && !Core.isHttpUrl(p.name) && !attemptedGeocodeKeys.has(key);
+          const hasCoords = Core.parseCoord(p.lat) !== null && Core.parseCoord(p.lng) !== null;
+          const searchQuery = Core.isHttpUrl(p.name) ? String(p.memo || "").trim() : String(p.name || "").trim();
+          const key = placeGeocodeKey(trip.id, p.name);
+          return !hasCoords && Boolean(searchQuery) && !attemptedGeocodeKeys.has(key);
         });
         if (missing.length === 0) return;
 
@@ -3254,9 +3275,10 @@
         let updatedAny = false;
         try {
           for (const place of missing) {
-            const key = `${trip.id}::${String(place.name || "").trim().toLowerCase()}`;
+            const key = placeGeocodeKey(trip.id, place.name);
             attemptedGeocodeKeys.add(key);
-            const resolved = await geocodeFirstMatch(place.name);
+            const searchQuery = Core.isHttpUrl(place.name) ? String(place.memo || "").trim() : place.name;
+            const resolved = await geocodeFirstMatch(searchQuery);
             if (resolved && Core.applyResolvedPlaceToTrip(trip, place.name, resolved)) {
               updatedAny = true;
             }
@@ -3308,10 +3330,10 @@
         const summaryEl = document.getElementById("route-map-summary");
         if (!canvas) return;
 
-        if (routeMapInstance) {
-          routeMapInstance.remove();
-          routeMapInstance = null;
-          routeMapLayerGroup = null;
+        if (routeMapState.map) {
+          routeMapState.map.remove();
+          routeMapState.map = null;
+          routeMapState.layerGroup = null;
         }
 
         if (typeof globalThis.L === "undefined") {
@@ -3321,12 +3343,9 @@
 
         const resolvedStops = dayRoute.stops.filter((s) => s.lat !== null && s.lng !== null);
         const map = globalThis.L.map(canvas, { scrollWheelZoom: false });
-        routeMapInstance = map;
-        globalThis.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "&copy; OpenStreetMap",
-          maxZoom: 18
-        }).addTo(map);
-        routeMapLayerGroup = globalThis.L.layerGroup().addTo(map);
+        routeMapState.map = map;
+        attachOsmTileLayer(map);
+        routeMapState.layerGroup = globalThis.L.layerGroup().addTo(map);
 
         if (resolvedStops.length === 0) {
           map.setView([36.8, 127.8], 7);
@@ -3350,7 +3369,7 @@
               <a href="${escapeHtml(stop.mapUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1d8a55; font-weight:600;">네이버 지도 열기 ↗</a>
             </div>
           `;
-          globalThis.L.marker([stop.lat, stop.lng], { icon }).bindPopup(popupHtml).addTo(routeMapLayerGroup);
+          globalThis.L.marker([stop.lat, stop.lng], { icon }).bindPopup(popupHtml).addTo(routeMapState.layerGroup);
         });
 
         if (bounds.length === 1) {
@@ -3363,14 +3382,14 @@
         if (summaryEl) summaryEl.textContent = "도로 경로 계산 중...";
 
         const osrm = await fetchOsrmDrivingRoute(resolvedStops);
-        if (routeMapInstance !== map) return;
+        if (routeMapState.map !== map) return;
 
         if (osrm && osrm.latLngs.length > 1) {
           globalThis.L.polyline(osrm.latLngs, {
             color: "#e06d94",
             weight: 4,
             opacity: 0.9
-          }).addTo(routeMapLayerGroup);
+          }).addTo(routeMapState.layerGroup);
           map.fitBounds(osrm.latLngs, { padding: [32, 32] });
           if (summaryEl) summaryEl.textContent = formatDriveSummary(osrm.distance, osrm.duration);
         } else {
@@ -3379,7 +3398,7 @@
             weight: 3,
             dashArray: "6 6",
             opacity: 0.85
-          }).addTo(routeMapLayerGroup);
+          }).addTo(routeMapState.layerGroup);
           if (summaryEl) summaryEl.textContent = `${resolvedStops.length}곳 직선 동선 표시 중`;
         }
       }
@@ -3388,9 +3407,12 @@
         const trip = getActiveTrip();
         if (!trip) return;
         const registered = Core.findRegisteredPlace(trip, placeName);
-        pinTargetPlaceName = placeName;
-        pinSelectedCoords = registered && Number.isFinite(Number(registered.lat)) && Number.isFinite(Number(registered.lng))
-          ? { lat: Number(registered.lat), lng: Number(registered.lng), resolvedName: registered.resolvedName || placeName }
+        const existingLat = registered ? Core.parseCoord(registered.lat) : null;
+        const existingLng = registered ? Core.parseCoord(registered.lng) : null;
+
+        pinModalState.placeName = placeName;
+        pinModalState.coords = existingLat !== null && existingLng !== null
+          ? { lat: existingLat, lng: existingLng, resolvedName: registered.resolvedName || placeName }
           : null;
 
         const titleEl = document.getElementById("pin-modal-title");
@@ -3398,8 +3420,8 @@
         const statusEl = document.getElementById("pin-modal-status");
         titleEl.textContent = `"${Core.getPlaceDisplayName(placeName, registered ? registered.memo : "")}" 위치 확정`;
         inputEl.value = Core.isHttpUrl(placeName) ? (registered ? registered.memo || "" : "") : placeName;
-        statusEl.textContent = pinSelectedCoords
-          ? `현재 좌표: ${pinSelectedCoords.lat.toFixed(5)}, ${pinSelectedCoords.lng.toFixed(5)}`
+        statusEl.textContent = pinModalState.coords
+          ? `현재 좌표: ${pinModalState.coords.lat.toFixed(5)}, ${pinModalState.coords.lng.toFixed(5)}`
           : "주소를 검색하거나 지도를 클릭해 위치를 찍어 주세요";
 
         openModal("pin-modal");
@@ -3407,32 +3429,28 @@
         setTimeout(() => {
           const mapEl = document.getElementById("pin-modal-map");
           if (!mapEl || typeof globalThis.L === "undefined") return;
-          if (pinMapInstance) {
-            pinMapInstance.remove();
-            pinMapInstance = null;
-            pinMapMarker = null;
+          if (pinModalState.map) {
+            pinModalState.map.remove();
+            pinModalState.map = null;
+            pinModalState.marker = null;
           }
-          const initialCenter = pinSelectedCoords ? [pinSelectedCoords.lat, pinSelectedCoords.lng] : [37.5, 127.5];
-          const initialZoom = pinSelectedCoords ? 14 : 7;
-          pinMapInstance = globalThis.L.map(mapEl).setView(initialCenter, initialZoom);
-          globalThis.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            attribution: "&copy; OpenStreetMap",
-            maxZoom: 18
-          }).addTo(pinMapInstance);
+          const initialCenter = pinModalState.coords ? [pinModalState.coords.lat, pinModalState.coords.lng] : [37.5, 127.5];
+          const initialZoom = pinModalState.coords ? 14 : 7;
+          pinModalState.map = globalThis.L.map(mapEl).setView(initialCenter, initialZoom);
+          attachOsmTileLayer(pinModalState.map);
 
-          if (pinSelectedCoords) {
-            pinMapMarker = globalThis.L.marker(initialCenter).addTo(pinMapInstance);
+          if (pinModalState.coords) {
+            upsertPinMarker(initialCenter);
           }
 
-          pinMapInstance.on("click", (ev) => {
-            pinSelectedCoords = {
+          pinModalState.map.on("click", (ev) => {
+            pinModalState.coords = {
               lat: Number(ev.latlng.lat.toFixed(7)),
               lng: Number(ev.latlng.lng.toFixed(7)),
-              resolvedName: pinTargetPlaceName
+              resolvedName: pinModalState.placeName
             };
-            if (pinMapMarker) pinMapMarker.setLatLng(ev.latlng);
-            else pinMapMarker = globalThis.L.marker(ev.latlng).addTo(pinMapInstance);
-            statusEl.textContent = `선택된 위치: ${pinSelectedCoords.lat.toFixed(5)}, ${pinSelectedCoords.lng.toFixed(5)}`;
+            upsertPinMarker(ev.latlng);
+            statusEl.textContent = `선택된 위치: ${pinModalState.coords.lat.toFixed(5)}, ${pinModalState.coords.lng.toFixed(5)}`;
           });
         }, 60);
       }
@@ -3448,23 +3466,22 @@
           statusEl.textContent = "검색 결과가 없어요. 인근 도로명 주소로 검색하거나 아래 지도를 직접 클릭해 주세요.";
           return;
         }
-        pinSelectedCoords = resolved;
+        pinModalState.coords = resolved;
         statusEl.textContent = `1순위 장소 확정됨: ${resolved.resolvedName || query} (${resolved.lat.toFixed(5)}, ${resolved.lng.toFixed(5)})`;
-        if (pinMapInstance) {
+        if (pinModalState.map) {
           const latlng = [resolved.lat, resolved.lng];
-          pinMapInstance.setView(latlng, 15);
-          if (pinMapMarker) pinMapMarker.setLatLng(latlng);
-          else pinMapMarker = globalThis.L.marker(latlng).addTo(pinMapInstance);
+          pinModalState.map.setView(latlng, 15);
+          upsertPinMarker(latlng);
         }
       });
 
       document.getElementById("btn-save-pin").addEventListener("click", () => {
         const trip = getActiveTrip();
-        if (!trip || !pinTargetPlaceName || !pinSelectedCoords) {
+        if (!trip || !pinModalState.placeName || !pinModalState.coords) {
           showToast("먼저 주소를 검색하거나 지도에서 위치를 클릭해 주세요");
           return;
         }
-        if (Core.applyResolvedPlaceToTrip(trip, pinTargetPlaceName, pinSelectedCoords)) {
+        if (Core.applyResolvedPlaceToTrip(trip, pinModalState.placeName, pinModalState.coords)) {
           scheduleSave();
           closeModal("pin-modal");
           renderRouteSection();
@@ -3483,9 +3500,9 @@
         const daysWithStops = routes.filter((r) => r.stops.length > 0);
 
         if (daysWithStops.length === 0) {
-          if (routeMapInstance) {
-            routeMapInstance.remove();
-            routeMapInstance = null;
+          if (routeMapState.map) {
+            routeMapState.map.remove();
+            routeMapState.map = null;
           }
           routeSection.innerHTML = `
             <div class="section-head" style="margin-bottom:8px;">
@@ -3499,10 +3516,10 @@
           return;
         }
 
-        if (!daysWithStops.some((d) => d.dayId === activeRouteMapDayId)) {
-          activeRouteMapDayId = daysWithStops[0].dayId;
+        if (!daysWithStops.some((d) => d.dayId === routeMapState.dayId)) {
+          routeMapState.dayId = daysWithStops[0].dayId;
         }
-        const selectedDayRoute = daysWithStops.find((d) => d.dayId === activeRouteMapDayId) || daysWithStops[0];
+        const selectedDayRoute = daysWithStops.find((d) => d.dayId === routeMapState.dayId) || daysWithStops[0];
 
         const blocksHtml = daysWithStops.map((dayRoute) => {
           const flowHtml = dayRoute.stops.map((stop, idx) => {
@@ -3557,10 +3574,6 @@
           </button>
         `).join("");
 
-        const mapOpenBtnHtml = selectedDayRoute.routeNaverUrl
-          ? `<a href="${escapeHtml(selectedDayRoute.routeNaverUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">네이버 지도 전체 경유지 길찾기 ↗</a>`
-          : "";
-
         routeSection.innerHTML = `
           <div class="section-head">
             <div>
@@ -3574,7 +3587,6 @@
               <div class="route-map-tabs">${mapTabsHtml}</div>
               <div class="route-map-meta">
                 <span id="route-map-summary">경로 불러오는 중...</span>
-                ${mapOpenBtnHtml}
               </div>
             </div>
             <div id="route-map-canvas" class="route-map-canvas" aria-label="일정 순서 경유지 동선 지도"></div>
@@ -3583,7 +3595,7 @@
 
         routeSection.querySelectorAll("[data-route-map-day]").forEach((btn) => {
           btn.addEventListener("click", () => {
-            activeRouteMapDayId = btn.dataset.routeMapDay;
+            routeMapState.dayId = btn.dataset.routeMapDay;
             renderRouteSection();
           });
         });
@@ -3593,7 +3605,6 @@
         });
 
         renderEmbeddedRouteMap(selectedDayRoute);
-        autoResolveTripPlaces(trip);
       }
 
       function renderPlacesPanel() {

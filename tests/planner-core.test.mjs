@@ -72,7 +72,6 @@ test("Req 1: builds day-ordered Naver Map route, collapses consecutive identical
     routes[0].routeNaverUrl,
     "https://map.naver.com/p/directions/3z7pdb,2AF6nO,%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC,,/3AAi1P,2AUmg0,%EA%B0%95%EB%A6%89%EC%97%AD,,/3zR8Rn,2AFIki,%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0,,/car"
   );
-  assert.equal(routes[0].resolvedStopCount, 3);
 
   assert.equal(routes[1].dayLabel, "12/31 (목요일)");
   assert.equal(routes[1].stops.length, 1);
@@ -252,17 +251,6 @@ test("New Req 3: picks the first valid search result and persists resolved coord
     resolvedName: "뮤지엄산"
   });
 
-  const kakaoCandidates = [
-    { y: "37.484123", x: "127.015678", place_name: "서초 디벨리움 오피스텔" },
-    { y: "37.490000", x: "127.020000", place_name: "서초 디벨리움 별관" }
-  ];
-  const firstKakao = core.pickFirstResolvedPlace(kakaoCandidates);
-  assert.deepEqual(firstKakao, {
-    lat: 37.484123,
-    lng: 127.015678,
-    resolvedName: "서초 디벨리움 오피스텔"
-  });
-
   assert.equal(core.pickFirstResolvedPlace([]), null);
 
   const trip = {
@@ -273,4 +261,33 @@ test("New Req 3: picks the first valid search result and persists resolved coord
   assert.equal(trip.places[0].lat, 37.4155602);
   assert.equal(trip.places[0].lng, 127.8235701);
   assert.equal(trip.places[0].resolvedName, "뮤지엄산");
+});
+
+// ===== Review Regression: null coordinates must never coerce to (0, 0) in route URLs =====
+test("Review regression: ignores unresolved stops with null coords instead of coercing Number(null) to (0, 0)", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    days: [{ id: "d1", label: "12/30 (수요일)" }],
+    times: ["09:00", "12:00"],
+    cells: {
+      "09:00__d1": { text: "출발", place: "미확정 장소 A" },
+      "12:00__d1": { text: "도착", place: "미확정 장소 B" }
+    },
+    places: [
+      { id: "p1", name: "미확정 장소 A", category: "기타", memo: "" },
+      { id: "p2", name: "미확정 장소 B", category: "기타", memo: "" }
+    ]
+  };
+
+  const routes = core.buildTripRoutes(trip);
+  assert.equal(routes[0].stops[0].lat, null);
+  assert.equal(routes[0].stops[0].lng, null);
+  assert.equal(routes[0].routeNaverUrl, "");
+  assert.equal(
+    core.buildMultiWaypointNaverUrl([
+      { displayName: "A", lat: null, lng: null },
+      { displayName: "B", lat: null, lng: null }
+    ]),
+    ""
+  );
 });
