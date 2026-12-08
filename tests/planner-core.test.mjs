@@ -1,0 +1,188 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const HTML_PATH = path.resolve(__dirname, "..", "index.html");
+
+function loadPlannerCore() {
+  const html = fs.readFileSync(HTML_PATH, "utf8");
+  const match = html.match(/<script\s+id="planner-core">([\s\S]*?)<\/script>/);
+  assert.ok(match, "index.html must expose <script id=\"planner-core\"> public seam");
+  const scope = {};
+  const runner = new Function("globalThis", match[1]);
+  runner(scope);
+  assert.ok(scope.PlannerCore, "PlannerCore must be attached to globalThis");
+  return scope.PlannerCore;
+}
+
+// ===== Slice 1 (Req 1): Schedule-ordered Naver Map route generation =====
+test("Req 1: builds day-ordered Naver Map route, collapses consecutive identical places, and creates leg direction links", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    days: [
+      { id: "d1", label: "12/30 (수요일)" },
+      { id: "d2", label: "12/31 (목요일)" }
+    ],
+    times: ["08:00", "12:00", "13:00", "14:00", "15:00", "19:00"],
+    cells: {
+      "08:00__d1": { text: "소래포구 출발", place: "소래포구" },
+      "12:00__d1": { text: "점심식사", place: "" },
+      "13:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
+      "14:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
+      "15:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
+      "19:00__d1": { text: "소래포구 복귀", place: "소래포구" },
+      "12:00__d2": { text: "카페 방문", place: "안목해변" }
+    },
+    places: [
+      { id: "p1", name: "소래포구", category: "기타", memo: "출발지" },
+      { id: "p2", name: "뮤지엄산", category: "관광", memo: "관람" },
+      { id: "p3", name: "안목해변", category: "카페", memo: "커피" }
+    ]
+  };
+
+  const routes = core.buildTripRoutes(trip);
+
+  assert.equal(routes.length, 2);
+  assert.equal(routes[0].dayLabel, "12/30 (수요일)");
+  assert.equal(routes[0].stops.length, 3);
+
+  assert.deepEqual(
+    routes[0].stops.map((s) => ({
+      order: s.order,
+      timeRange: s.timeRange,
+      place: s.place,
+      category: s.category
+    })),
+    [
+      { order: 1, timeRange: "08:00", place: "소래포구", category: "기타" },
+      { order: 2, timeRange: "13:00~15:00", place: "뮤지엄산", category: "관광" },
+      { order: 3, timeRange: "19:00", place: "소래포구", category: "기타" }
+    ]
+  );
+
+  assert.equal(
+    routes[0].stops[0].mapUrl,
+    "https://map.naver.com/p/search/%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC"
+  );
+  assert.equal(
+    routes[0].stops[0].nextDirectionUrl,
+    "https://m.map.naver.com/route.nhn?menu=route&sname=%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC&ename=%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0&pathType=0&showMap=true"
+  );
+  assert.equal(routes[0].stops[2].nextDirectionUrl, "");
+
+  assert.equal(routes[1].dayLabel, "12/31 (목요일)");
+  assert.equal(routes[1].stops.length, 1);
+  assert.equal(routes[1].stops[0].category, "카페");
+});
+
+// ===== Slice 2 (Req 2 & 3): Selectable registered places list & category lookup =====
+test("Req 2 & 3: lists selectable places from registered list with category and resolves cell place category", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    places: [
+      { id: "p1", name: "소래포구", category: "기타", memo: "출발지" },
+      { id: "p2", name: "뮤지엄산", category: "관광", memo: "오후 관람" },
+      { id: "p3", name: "강릉 초당순두부", category: "맛집", memo: "점심 후보" }
+    ]
+  };
+
+  const all = core.getSelectablePlaces(trip, "");
+  assert.equal(all.length, 3);
+  assert.deepEqual(
+    all.map((p) => ({ name: p.name, category: p.category })),
+    [
+      { name: "소래포구", category: "기타" },
+      { name: "뮤지엄산", category: "관광" },
+      { name: "강릉 초당순두부", category: "맛집" }
+    ]
+  );
+
+  const filtered = core.getSelectablePlaces(trip, "순두부");
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].name, "강릉 초당순두부");
+  assert.equal(filtered[0].category, "맛집");
+
+  assert.equal(core.getPlaceCategoryForCell(trip, "뮤지엄산"), "관광");
+  assert.equal(core.getPlaceCategoryForCell(trip, "  강릉 초당순두부 "), "맛집");
+  assert.equal(core.getPlaceCategoryForCell(trip, "새로운 장소"), "기타");
+  assert.equal(core.getPlaceCategoryForCell(trip, ""), "");
+});
+
+// ===== Slice 3 (Req 4): Auto-add unregistered schedule place under "기타" category =====
+test("Req 4: saving an unregistered place in timetable auto-adds it to places with '기타' category without duplicating existing ones", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    cells: {},
+    places: [
+      { id: "p1", name: "뮤지엄산", category: "관광", memo: "기존 등록" }
+    ]
+  };
+
+  core.saveScheduleCell(trip, "12:00__d1", { text: "바다 산책", place: "경포해변" });
+  assert.deepEqual(trip.cells["12:00__d1"], { text: "바다 산책", place: "경포해변" });
+  assert.equal(trip.places.length, 2);
+  assert.equal(trip.places[1].name, "경포해변");
+  assert.equal(trip.places[1].category, "기타");
+
+  // Re-entering existing registered place must NOT duplicate or overwrite its category
+  core.saveScheduleCell(trip, "13:00__d1", { text: "관람", place: "  뮤지엄산 " });
+  assert.equal(trip.places.length, 2);
+  assert.equal(trip.places[0].category, "관광");
+
+  // Clearing cell removes it cleanly
+  core.saveScheduleCell(trip, "12:00__d1", { text: "", place: "" });
+  assert.equal(trip.cells["12:00__d1"], undefined);
+});
+
+// ===== Slice 4 (Req 5): Update individual place category & reflect in timetable/route =====
+test("Req 5: updates individual registered place category and reflects immediately in cell category lookup and routes", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    days: [{ id: "d1", label: "12/30 (수요일)" }],
+    times: ["12:00"],
+    cells: {
+      "12:00__d1": { text: "점심", place: "동화가든" }
+    },
+    places: [
+      { id: "p1", name: "동화가든", category: "기타", memo: "점심" },
+      { id: "p2", name: "뮤지엄산", category: "관광", memo: "" }
+    ]
+  };
+
+  const changed = core.updatePlaceCategory(trip, "p1", "맛집");
+  assert.equal(changed, true);
+  assert.equal(trip.places[0].category, "맛집");
+  assert.equal(trip.places[1].category, "관광");
+  assert.equal(core.getPlaceCategoryForCell(trip, "동화가든"), "맛집");
+  assert.equal(core.buildTripRoutes(trip)[0].stops[0].category, "맛집");
+
+  assert.equal(core.updatePlaceCategory(trip, "missing", "카페"), false);
+  assert.equal(core.updatePlaceCategory(trip, "p1", "없는카테고리"), false);
+});
+
+// ===== Slice 5 (Req 6): Horizontal drag-to-scroll computation =====
+test("Req 6: distinguishes click from horizontal drag using threshold and computes clamped scrollLeft", () => {
+  const core = loadPlannerCore();
+
+  // Small jitter under threshold stays a click (not dragging)
+  assert.deepEqual(core.computeDragScroll(300, 297, 100, 6), {
+    isDragging: false,
+    nextScrollLeft: 100
+  });
+
+  // Dragging pointer left (currentX < startX) scrolls timetable to the right
+  assert.deepEqual(core.computeDragScroll(300, 220, 100, 6), {
+    isDragging: true,
+    nextScrollLeft: 180
+  });
+
+  // Dragging pointer right past start clamps scrollLeft at 0
+  assert.deepEqual(core.computeDragScroll(100, 260, 50, 6), {
+    isDragging: true,
+    nextScrollLeft: 0
+  });
+});

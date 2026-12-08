@@ -617,13 +617,23 @@
       border: 1.5px solid var(--line-strong);
       border-radius: var(--radius-md);
       background: var(--surface);
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+
+    .table-scroll.is-scrollable {
+      cursor: grab;
+    }
+
+    .table-scroll.dragging {
+      cursor: grabbing;
+      user-select: none;
     }
 
     .schedule-table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      min-width: 560px;
     }
 
     .schedule-table th,
@@ -776,6 +786,19 @@
       color: #c8c1d4;
     }
 
+    .slot-place-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .place-cat-sm {
+      font-size: 10.5px;
+      padding: 1px 7px;
+      line-height: 1.45;
+    }
+
     .map-pill {
       display: inline-flex;
       align-items: center;
@@ -841,6 +864,199 @@
     .slot-place-input:focus {
       border-color: var(--mint-accent);
       background: #ffffff;
+    }
+
+    /* Registered place picker table inside inline cell editor */
+    .place-picker {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      max-height: 146px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .place-picker-head {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-soft);
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .place-picker-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .place-picker-row {
+      cursor: pointer;
+      border-bottom: 1px solid var(--bg-tint);
+      transition: background-color 0.12s ease;
+    }
+
+    .place-picker-row:last-child {
+      border-bottom: none;
+    }
+
+    .place-picker-row:hover {
+      background: var(--mint-bg);
+    }
+
+    .place-picker-row td {
+      border: none !important;
+      padding: 5px 7px;
+      font-size: 11.5px;
+      vertical-align: middle;
+    }
+
+    .place-picker-row td:first-child {
+      width: 54px;
+      white-space: nowrap;
+    }
+
+    .place-picker-name {
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .place-picker-memo {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .place-picker-empty {
+      padding: 7px 8px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Route timeline section under timetable */
+    .route-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 18px 22px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 18px;
+    }
+
+    .route-day-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .route-day-block {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+      padding: 12px 14px;
+    }
+
+    .route-day-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .route-day-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--sky-bg);
+      color: var(--sky-accent);
+    }
+
+    .route-stops-flow {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .route-stop-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid var(--line-strong);
+      text-decoration: none;
+      color: var(--ink);
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .route-stop-chip:hover {
+      border-color: var(--mint-accent);
+      background: #f6fcf9;
+    }
+
+    .route-order-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--blush-bg);
+      color: var(--blush-deep);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .route-stop-time {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .route-stop-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .route-leg-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--mint-bg);
+      border: 1px solid var(--mint-mid);
+      color: var(--mint-accent);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .route-leg-link:hover {
+      background: #d5f2e4;
+      border-color: var(--mint-accent);
+    }
+
+    .drag-hint {
+      font-size: 12px;
+      color: var(--sky-accent);
+      background: var(--sky-bg);
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      display: none;
+    }
+
+    .drag-hint.visible {
+      display: inline-block;
     }
 
     .slot-editor-actions {
@@ -970,7 +1186,8 @@
       gap: 8px;
     }
 
-    .place-cat {
+    .place-cat,
+    .place-cat-select {
       display: inline-block;
       font-size: 11px;
       font-weight: 600;
@@ -978,12 +1195,25 @@
       border-radius: var(--radius-pill);
       background: var(--lavender-bg);
       color: var(--lavender-accent);
+      border: 1px solid transparent;
     }
 
-    .place-cat[data-cat="맛집"] { background: var(--blush-bg); color: var(--blush-deep); }
-    .place-cat[data-cat="카페"] { background: var(--butter-bg); color: var(--butter-accent); }
-    .place-cat[data-cat="숙소"] { background: var(--sky-bg); color: var(--sky-accent); }
-    .place-cat[data-cat="관광"] { background: var(--mint-bg); color: var(--mint-accent); }
+    .place-cat-select {
+      cursor: pointer;
+      width: auto;
+      min-width: 66px;
+      white-space: nowrap;
+      padding: 3px 8px;
+    }
+
+    .place-cat-select:hover {
+      border-color: var(--line-strong);
+    }
+
+    .place-cat[data-cat="맛집"], .place-cat-select[data-cat="맛집"] { background: var(--blush-bg); color: var(--blush-deep); }
+    .place-cat[data-cat="카페"], .place-cat-select[data-cat="카페"] { background: var(--butter-bg); color: var(--butter-accent); }
+    .place-cat[data-cat="숙소"], .place-cat-select[data-cat="숙소"] { background: var(--sky-bg); color: var(--sky-accent); }
+    .place-cat[data-cat="관광"], .place-cat-select[data-cat="관광"] { background: var(--mint-bg); color: var(--mint-accent); }
 
     .place-name {
       font-size: 14.5px;
@@ -1394,6 +1624,9 @@
     <!-- Main Timetable Sheet -->
     <main id="sheet-container"></main>
 
+    <!-- Naver Map Route Timeline (Ordered by Schedule) -->
+    <section class="route-card" id="route-section" style="display:none;" aria-label="일정 순서별 네이버 지도 동선"></section>
+
     <!-- Places / Naver Map Quick List -->
     <section class="places-card" id="places-section" style="display:none;">
       <div class="section-head">
@@ -1577,6 +1810,193 @@
   <!-- Toast Container -->
   <div id="toast-wrap" aria-live="polite"></div>
 
+  <script id="planner-core">
+    (() => {
+      const CATEGORIES = ["관광", "맛집", "카페", "숙소", "기타"];
+
+      function normalizePlaceKey(value) {
+        return String(value || "").trim().toLowerCase();
+      }
+
+      function getNaverMapUrl(placeOrUrl) {
+        const trimmed = String(placeOrUrl || "").trim();
+        if (!trimmed) return "";
+        if (/^https?:\/\//i.test(trimmed)) return trimmed;
+        return `https://map.naver.com/p/search/${encodeURIComponent(trimmed)}`;
+      }
+
+      function getNaverDirectionUrl(fromPlace, toPlace) {
+        const from = String(fromPlace || "").trim();
+        const to = String(toPlace || "").trim();
+        if (!from || !to) return "";
+        if (/^https?:\/\//i.test(from) || /^https?:\/\//i.test(to)) {
+          return "https://map.naver.com/p/directions";
+        }
+        return `https://m.map.naver.com/route.nhn?menu=route&sname=${encodeURIComponent(from)}&ename=${encodeURIComponent(to)}&pathType=0&showMap=true`;
+      }
+
+      function findRegisteredPlace(trip, placeInput) {
+        const key = normalizePlaceKey(placeInput);
+        if (!key || !trip || !Array.isArray(trip.places)) return null;
+        return trip.places.find((p) => normalizePlaceKey(p.name) === key) || null;
+      }
+
+      function getPlaceDisplayName(placeOrUrl, memo = "") {
+        const trimmed = String(placeOrUrl || "").trim();
+        if (/^https?:\/\//i.test(trimmed)) {
+          return memo || "네이버 지도 링크";
+        }
+        return trimmed;
+      }
+
+      function getSelectablePlaces(trip, query = "") {
+        if (!trip || !Array.isArray(trip.places)) return [];
+        const q = normalizePlaceKey(query);
+        return trip.places
+          .filter((p) => {
+            if (!q) return true;
+            const hay = `${p.name || ""} ${p.memo || ""} ${p.category || ""}`.toLowerCase();
+            return hay.includes(q);
+          })
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            displayName: getPlaceDisplayName(p.name, p.memo),
+            category: p.category || "기타",
+            memo: p.memo || ""
+          }));
+      }
+
+      function getPlaceCategoryForCell(trip, placeInput) {
+        const trimmed = String(placeInput || "").trim();
+        if (!trimmed) return "";
+        const registered = findRegisteredPlace(trip, trimmed);
+        return (registered && registered.category) || "기타";
+      }
+
+      function saveScheduleCell(trip, cellKey, input, makeId) {
+        if (!trip || !cellKey) return { addedPlace: null };
+        const text = String((input && input.text) || "").trim();
+        const place = String((input && input.place) || "").trim();
+        if (!trip.cells) trip.cells = {};
+        if (!text && !place) {
+          delete trip.cells[cellKey];
+          return { addedPlace: null };
+        }
+        trip.cells[cellKey] = { text, place };
+        if (place && !findRegisteredPlace(trip, place)) {
+          if (!Array.isArray(trip.places)) trip.places = [];
+          const newPlace = {
+            id: typeof makeId === "function"
+              ? makeId("place")
+              : `place_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+            name: place,
+            category: "기타",
+            memo: text || "시간표에서 추가됨"
+          };
+          trip.places.push(newPlace);
+          return { addedPlace: newPlace };
+        }
+        return { addedPlace: null };
+      }
+
+      function updatePlaceCategory(trip, placeId, newCategory) {
+        if (!trip || !Array.isArray(trip.places)) return false;
+        if (!CATEGORIES.includes(newCategory)) return false;
+        const target = trip.places.find((p) => p.id === placeId);
+        if (!target) return false;
+        target.category = newCategory;
+        return true;
+      }
+
+      function computeDragScroll(startX, currentX, startScrollLeft, threshold = 6) {
+        const delta = currentX - startX;
+        if (Math.abs(delta) < threshold) {
+          return { isDragging: false, nextScrollLeft: startScrollLeft };
+        }
+        return {
+          isDragging: true,
+          nextScrollLeft: Math.max(0, startScrollLeft - delta)
+        };
+      }
+
+      function buildTripRoutes(trip) {
+        if (!trip || !Array.isArray(trip.days) || !Array.isArray(trip.times)) return [];
+        const cells = trip.cells || {};
+
+        return trip.days.map((day) => {
+          const rawStops = [];
+          trip.times.forEach((timeStr) => {
+            const cell = cells[`${timeStr}__${day.id}`];
+            const place = cell && cell.place ? String(cell.place).trim() : "";
+            if (!place) return;
+            const text = cell && cell.text ? String(cell.text).trim() : "";
+            const key = normalizePlaceKey(place);
+            const prev = rawStops[rawStops.length - 1];
+
+            if (prev && prev._key === key) {
+              prev.endTime = timeStr;
+              if (text && !prev.notes.includes(text)) prev.notes.push(text);
+            } else {
+              const registered = findRegisteredPlace(trip, place);
+              rawStops.push({
+                _key: key,
+                startTime: timeStr,
+                endTime: timeStr,
+                place,
+                displayName: /^https?:\/\//i.test(place)
+                  ? ((registered && registered.memo) || text || "네이버 지도 링크")
+                  : place,
+                category: (registered && registered.category) || "기타",
+                notes: text ? [text] : [],
+                mapUrl: getNaverMapUrl(place)
+              });
+            }
+          });
+
+          const stops = rawStops.map((stop, idx) => {
+            const next = rawStops[idx + 1];
+            const timeRange = stop.startTime === stop.endTime
+              ? stop.startTime
+              : `${stop.startTime}~${stop.endTime}`;
+            return {
+              order: idx + 1,
+              startTime: stop.startTime,
+              endTime: stop.endTime,
+              timeRange,
+              place: stop.place,
+              displayName: stop.displayName,
+              category: stop.category,
+              note: stop.notes[0] || "",
+              mapUrl: stop.mapUrl,
+              nextDirectionUrl: next ? getNaverDirectionUrl(stop.place, next.place) : ""
+            };
+          });
+
+          return {
+            dayId: day.id,
+            dayLabel: day.label,
+            stops
+          };
+        });
+      }
+
+      globalThis.PlannerCore = {
+        CATEGORIES,
+        getNaverMapUrl,
+        getNaverDirectionUrl,
+        findRegisteredPlace,
+        getPlaceDisplayName,
+        getSelectablePlaces,
+        getPlaceCategoryForCell,
+        saveScheduleCell,
+        updatePlaceCategory,
+        computeDragScroll,
+        buildTripRoutes
+      };
+    })();
+  </script>
+
   <script>
     (() => {
       // =========================================================
@@ -1646,6 +2066,7 @@
       }
 
       // ================= STATE =================
+      const Core = globalThis.PlannerCore;
       let state = loadLocalData();
       let settings = loadSettings();
       let editingCellKey = null;
@@ -1654,6 +2075,9 @@
       let syncPollTimer = null;
       let saveDebounceTimer = null;
       let hasUnsavedCloudChanges = false;
+      let lastTableScrollLeft = 0;
+      let activeDragScroll = null;
+      let suppressNextCellClick = false;
 
       // ================= DOM REFS =================
       const lockScreen = document.getElementById("lock-screen");
@@ -1670,6 +2094,7 @@
       const yearRow = document.getElementById("year-row");
       const tripRow = document.getElementById("trip-row");
       const sheetContainer = document.getElementById("sheet-container");
+      const routeSection = document.getElementById("route-section");
       const placesSection = document.getElementById("places-section");
       const placesList = document.getElementById("places-list");
 
@@ -1687,22 +2112,8 @@
           .replace(/'/g, "&#39;");
       }
 
-      function getNaverMapUrl(placeOrUrl) {
-        const trimmed = (placeOrUrl || "").trim();
-        if (!trimmed) return "";
-        if (/^https?:\/\//i.test(trimmed)) {
-          return trimmed;
-        }
-        return `https://map.naver.com/p/search/${encodeURIComponent(trimmed)}`;
-      }
-
-      function formatPlaceDisplay(placeOrUrl) {
-        const trimmed = (placeOrUrl || "").trim();
-        if (/^https?:\/\//i.test(trimmed)) {
-          return "네이버 지도 링크";
-        }
-        return trimmed;
-      }
+      const getNaverMapUrl = Core.getNaverMapUrl;
+      const formatPlaceDisplay = (placeOrUrl, memo = "") => Core.getPlaceDisplayName(placeOrUrl, memo);
 
       function formatDateDots(isoDate) {
         if (!isoDate) return "";
@@ -2009,6 +2420,7 @@
       function renderAll() {
         renderYearAndTripNav();
         renderScheduleSheet();
+        renderRouteSection();
         renderPlacesPanel();
         updateSyncStatusUI();
       }
@@ -2080,7 +2492,36 @@
         tripRow.appendChild(addTripBtn);
       }
 
+      function renderPlacePickerRows(trip, query) {
+        const items = Core.getSelectablePlaces(trip, query);
+        if (items.length === 0) {
+          return `<div class="place-picker-empty">${
+            query && query.trim()
+              ? "일치하는 등록 장소가 없어요 · 저장 시 '기타'로 자동 추가돼요"
+              : "등록된 가볼 곳이 아직 없어요"
+          }</div>`;
+        }
+        return `
+          <table class="place-picker-table" aria-label="등록된 가볼 곳 목록표">
+            <tbody>
+              ${items.map((p) => `
+                <tr class="place-picker-row" data-pick-place="${escapeHtml(p.name)}">
+                  <td><span class="place-cat place-cat-sm" data-cat="${escapeHtml(p.category)}">${escapeHtml(p.category)}</span></td>
+                  <td>
+                    <span class="place-picker-name">${escapeHtml(p.displayName)}</span>
+                    ${p.memo && p.memo !== p.displayName ? `<span class="place-picker-memo">${escapeHtml(p.memo)}</span>` : ""}
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      }
+
       function renderScheduleSheet() {
+        const prevScrollEl = sheetContainer.querySelector(".table-scroll");
+        if (prevScrollEl) lastTableScrollLeft = prevScrollEl.scrollLeft;
+
         const trip = getActiveTrip();
         if (!trip) {
           sheetContainer.innerHTML = `
@@ -2090,14 +2531,19 @@
             </div>
           `;
           document.getElementById("btn-empty-add-trip").addEventListener("click", () => openTripModal(null));
+          routeSection.style.display = "none";
           placesSection.style.display = "none";
           return;
         }
 
+        routeSection.style.display = "block";
         placesSection.style.display = "block";
 
+        // Dynamic table min-width so added day columns expand horizontally for drag-scroll
+        const tableMinWidth = Math.max(560, 86 + trip.days.length * 230);
+
         // Build timetable HTML
-        const dayHeadersHtml = trip.days.map((day, idx) => `
+        const dayHeadersHtml = trip.days.map((day) => `
           <th class="col-day-header" data-day-id="${escapeHtml(day.id)}">
             <div class="day-header-inner">
               <button type="button" class="day-label-btn" data-edit-day="${escapeHtml(day.id)}" title="클릭해서 날짜 이름 수정">
@@ -2132,6 +2578,12 @@
                       value="${escapeHtml(cell.place || "")}"
                       placeholder="네이버 지도 장소명 또는 링크 (선택)"
                     />
+                    <div class="place-picker" id="active-place-picker">
+                      <div class="place-picker-head">가볼 곳 목록에서 선택</div>
+                      <div id="active-place-picker-body">
+                        ${renderPlacePickerRows(trip, cell.place || "")}
+                      </div>
+                    </div>
                     <div class="slot-editor-actions">
                       <button type="button" class="mini-btn clear" id="active-slot-clear">비우기</button>
                       <div class="slot-editor-btns">
@@ -2147,6 +2599,11 @@
             const hasText = Boolean(cell.text && cell.text.trim());
             const hasPlace = Boolean(cell.place && cell.place.trim());
             const mapHref = hasPlace ? getNaverMapUrl(cell.place) : "";
+            const registeredPlace = hasPlace ? Core.findRegisteredPlace(trip, cell.place) : null;
+            const placeCategory = hasPlace ? Core.getPlaceCategoryForCell(trip, cell.place) : "";
+            const placeDisplay = hasPlace
+              ? formatPlaceDisplay(cell.place, registeredPlace ? registeredPlace.memo : "")
+              : "";
 
             return `
               <td class="slot-cell" data-cell-key="${escapeHtml(key)}">
@@ -2156,16 +2613,19 @@
                     : `<div class="slot-text placeholder">+ 일정 입력</div>`
                   }
                   ${hasPlace ? `
-                    <a
-                      href="${escapeHtml(mapHref)}"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="map-pill"
-                      title="네이버 지도에서 '${escapeHtml(cell.place)}' 열기"
-                    >
-                      <span class="naver-badge-n">N</span>
-                      <span class="map-pill-text">${escapeHtml(formatPlaceDisplay(cell.place))}</span>
-                    </a>
+                    <div class="slot-place-row">
+                      <span class="place-cat place-cat-sm" data-cat="${escapeHtml(placeCategory)}">${escapeHtml(placeCategory)}</span>
+                      <a
+                        href="${escapeHtml(mapHref)}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="map-pill"
+                        title="네이버 지도에서 '${escapeHtml(placeDisplay)}' 열기"
+                      >
+                        <span class="naver-badge-n">N</span>
+                        <span class="map-pill-text">${escapeHtml(placeDisplay)}</span>
+                      </a>
+                    </div>
                   ` : ""}
                 </div>
               </td>
@@ -2199,8 +2659,8 @@
               </div>
             </div>
 
-            <div class="table-scroll">
-              <table class="schedule-table">
+            <div class="table-scroll" id="timetable-scroll">
+              <table class="schedule-table" style="min-width:${tableMinWidth}px;">
                 <thead>
                   <tr>
                     <th class="col-time-header">시간</th>
@@ -2214,17 +2674,61 @@
             </div>
 
             <div class="table-footer-bar">
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <button type="button" class="btn btn-soft btn-sm" id="btn-add-time-earlier">+ 이른 시간 추가</button>
                 <button type="button" class="btn btn-soft btn-sm" id="btn-add-time-later">+ 다음 시간 추가</button>
+                <span class="drag-hint" id="table-drag-hint">← 표를 좌우로 드래그해서 날짜를 넘길 수 있어요 →</span>
               </div>
               <span class="trip-caption-hint">단축키: Ctrl+S 저장</span>
             </div>
           </section>
         `;
 
+        const scrollEl = document.getElementById("timetable-scroll");
+        if (scrollEl) {
+          scrollEl.scrollLeft = lastTableScrollLeft;
+          updateTableScrollableState(scrollEl);
+        }
+
         bindSheetEvents(trip);
       }
+
+      function updateTableScrollableState(scrollEl) {
+        if (!scrollEl) return;
+        const canScroll = scrollEl.scrollWidth > scrollEl.clientWidth + 2;
+        scrollEl.classList.toggle("is-scrollable", canScroll);
+        const hintEl = document.getElementById("table-drag-hint");
+        if (hintEl) hintEl.classList.toggle("visible", canScroll);
+      }
+
+      window.addEventListener("resize", () => {
+        const scrollEl = document.getElementById("timetable-scroll");
+        if (scrollEl) updateTableScrollableState(scrollEl);
+      });
+
+      // Global mousemove/mouseup handlers for horizontal drag-to-scroll on timetable
+      window.addEventListener("mousemove", (e) => {
+        if (!activeDragScroll) return;
+        const { el, startX, startScrollLeft } = activeDragScroll;
+        const result = Core.computeDragScroll(startX, e.clientX, startScrollLeft, 6);
+        if (result.isDragging) {
+          activeDragScroll.didDrag = true;
+          el.classList.add("dragging");
+          el.scrollLeft = result.nextScrollLeft;
+          lastTableScrollLeft = el.scrollLeft;
+        }
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!activeDragScroll) return;
+        const { el, didDrag } = activeDragScroll;
+        el.classList.remove("dragging");
+        if (didDrag) {
+          suppressNextCellClick = true;
+          setTimeout(() => { suppressNextCellClick = false; }, 0);
+        }
+        activeDragScroll = null;
+      });
 
       function bindSheetEvents(trip) {
         // Click caption to quick-edit
@@ -2306,6 +2810,7 @@
               day.label = next.trim();
               scheduleSave();
               renderScheduleSheet();
+              renderRouteSection();
             }
           });
         });
@@ -2324,6 +2829,7 @@
             editingCellKey = null;
             scheduleSave();
             renderScheduleSheet();
+            renderRouteSection();
           });
         });
 
@@ -2339,8 +2845,28 @@
             editingCellKey = null;
             scheduleSave();
             renderScheduleSheet();
+            renderRouteSection();
           });
         });
+
+        // Horizontal drag-to-scroll on timetable container
+        const scrollEl = document.getElementById("timetable-scroll");
+        if (scrollEl) {
+          scrollEl.addEventListener("scroll", () => {
+            lastTableScrollLeft = scrollEl.scrollLeft;
+          });
+          scrollEl.addEventListener("mousedown", (e) => {
+            if (e.button !== 0) return;
+            if (scrollEl.scrollWidth <= scrollEl.clientWidth + 2) return;
+            if (e.target.closest("input, select, textarea, button, a, .slot-editor")) return;
+            activeDragScroll = {
+              el: scrollEl,
+              startX: e.clientX,
+              startScrollLeft: scrollEl.scrollLeft,
+              didDrag: false
+            };
+          });
+        }
 
         // Prevent map pill click from opening editor
         sheetContainer.querySelectorAll(".map-pill").forEach((link) => {
@@ -2352,6 +2878,7 @@
         // Open cell editor
         sheetContainer.querySelectorAll("[data-open-cell]").forEach((div) => {
           div.addEventListener("click", () => {
+            if (suppressNextCellClick) return;
             const key = div.dataset.openCell;
             commitActiveCellIfAny(false);
             editingCellKey = key;
@@ -2368,9 +2895,33 @@
         if (editingCellKey) {
           const textInput = document.getElementById("active-slot-text");
           const placeInput = document.getElementById("active-slot-place");
+          const pickerBody = document.getElementById("active-place-picker-body");
           const saveBtn = document.getElementById("active-slot-save");
           const cancelBtn = document.getElementById("active-slot-cancel");
           const clearBtn = document.getElementById("active-slot-clear");
+
+          const bindPickerClicks = () => {
+            if (!pickerBody) return;
+            pickerBody.querySelectorAll("[data-pick-place]").forEach((row) => {
+              row.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (placeInput) {
+                  placeInput.value = row.dataset.pickPlace;
+                  pickerBody.innerHTML = renderPlacePickerRows(trip, placeInput.value);
+                  bindPickerClicks();
+                  placeInput.focus();
+                }
+              });
+            });
+          };
+          bindPickerClicks();
+
+          placeInput?.addEventListener("input", () => {
+            if (!pickerBody) return;
+            pickerBody.innerHTML = renderPlacePickerRows(trip, placeInput.value);
+            bindPickerClicks();
+          });
 
           const onKeyDown = (e) => {
             if (e.key === "Enter") {
@@ -2396,6 +2947,7 @@
             editingCellKey = null;
             scheduleSave();
             renderScheduleSheet();
+            renderRouteSection();
           });
         }
       }
@@ -2406,31 +2958,20 @@
         const textInput = document.getElementById("active-slot-text");
         const placeInput = document.getElementById("active-slot-place");
         if (trip && textInput && placeInput) {
-          const text = textInput.value.trim();
-          const place = placeInput.value.trim();
-          if (!trip.cells) trip.cells = {};
-          if (!text && !place) {
-            delete trip.cells[editingCellKey];
-          } else {
-            trip.cells[editingCellKey] = { text, place };
-            // Also offer automatic presence in places list if new place is entered (non-duplicate)
-            if (place) {
-              if (!Array.isArray(trip.places)) trip.places = [];
-              const exists = trip.places.some((p) => p.name.trim().toLowerCase() === place.toLowerCase());
-              if (!exists) {
-                trip.places.push({
-                  id: uid("place"),
-                  name: place,
-                  category: "관광",
-                  memo: text || "시간표에서 추가됨"
-                });
-              }
-            }
-          }
+          const { addedPlace } = Core.saveScheduleCell(
+            trip,
+            editingCellKey,
+            { text: textInput.value, place: placeInput.value },
+            uid
+          );
           editingCellKey = null;
           scheduleSave();
+          if (addedPlace) {
+            showToast(`"${formatPlaceDisplay(addedPlace.name, addedPlace.memo)}"이(가) '기타' 카테고리로 추가되었어요`);
+          }
           if (reRender) {
             renderScheduleSheet();
+            renderRouteSection();
             renderPlacesPanel();
           }
         } else {
@@ -2449,6 +2990,7 @@
           commitActiveCellIfAny(false);
           setTimeout(() => {
             renderScheduleSheet();
+            renderRouteSection();
             renderPlacesPanel();
           }, 0);
           return;
@@ -2462,6 +3004,7 @@
           commitActiveCellIfAny(false);
           editingCellKey = nextKey;
           renderScheduleSheet();
+          renderRouteSection();
           renderPlacesPanel();
           const input = document.getElementById("active-slot-text");
           if (input) {
@@ -2473,6 +3016,79 @@
 
         commitActiveCellIfAny(true);
       });
+
+      function renderRouteSection() {
+        const trip = getActiveTrip();
+        if (!trip) {
+          routeSection.style.display = "none";
+          return;
+        }
+        routeSection.style.display = "block";
+        const routes = Core.buildTripRoutes(trip);
+        const daysWithStops = routes.filter((r) => r.stops.length > 0);
+
+        if (daysWithStops.length === 0) {
+          routeSection.innerHTML = `
+            <div class="section-head" style="margin-bottom:8px;">
+              <div>
+                <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
+                <p class="section-sub">시간표에 장소를 입력하면 날짜·시간 순서대로 이동 동선과 구간 길찾기 링크가 표시돼요</p>
+              </div>
+            </div>
+            <div class="place-empty">아직 시간표에 등록된 장소가 없어요.</div>
+          `;
+          return;
+        }
+
+        const blocksHtml = daysWithStops.map((dayRoute) => {
+          const flowHtml = dayRoute.stops.map((stop) => `
+            <a
+              href="${escapeHtml(stop.mapUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="route-stop-chip"
+              title="네이버 지도에서 '${escapeHtml(stop.displayName)}' 열기"
+            >
+              <span class="route-order-num">${stop.order}</span>
+              <span class="route-stop-time">${escapeHtml(stop.timeRange)}</span>
+              <span class="route-stop-name">${escapeHtml(stop.displayName)}</span>
+              <span class="place-cat place-cat-sm" data-cat="${escapeHtml(stop.category)}">${escapeHtml(stop.category)}</span>
+            </a>
+            ${stop.nextDirectionUrl ? `
+              <a
+                href="${escapeHtml(stop.nextDirectionUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="route-leg-link"
+                title="네이버 지도에서 구간 길찾기"
+              >
+                <span class="naver-badge-n">N</span>
+                길찾기 →
+              </a>
+            ` : ""}
+          `).join("");
+
+          return `
+            <div class="route-day-block">
+              <div class="route-day-title">
+                <span class="route-day-badge">${escapeHtml(dayRoute.dayLabel)}</span>
+                <span>총 ${dayRoute.stops.length}곳 동선</span>
+              </div>
+              <div class="route-stops-flow">${flowHtml}</div>
+            </div>
+          `;
+        }).join("");
+
+        routeSection.innerHTML = `
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
+              <p class="section-sub">시간표 일정 순서대로 자동 정렬돼요 · 장소를 누르면 지도, '길찾기'를 누르면 구간 경로가 열려요</p>
+            </div>
+          </div>
+          <div class="route-day-list">${blocksHtml}</div>
+        `;
+      }
 
       function renderPlacesPanel() {
         const trip = getActiveTrip();
@@ -2494,10 +3110,22 @@
           const isRawUrl = /^https?:\/\//i.test((p.name || "").trim());
           const displayTitle = isRawUrl ? (p.memo || "네이버 지도 링크") : p.name;
           const displayMemo = isRawUrl ? "" : p.memo;
+          const currentCat = p.category || "기타";
+          const optionsHtml = Core.CATEGORIES.map((cat) =>
+            `<option value="${escapeHtml(cat)}"${cat === currentCat ? " selected" : ""}>${escapeHtml(cat)}</option>`
+          ).join("");
 
           card.innerHTML = `
             <div class="place-item-top">
-              <span class="place-cat" data-cat="${escapeHtml(p.category || "기타")}">${escapeHtml(p.category || "기타")}</span>
+              <select
+                class="place-cat-select"
+                data-cat="${escapeHtml(currentCat)}"
+                data-edit-place-cat="${escapeHtml(p.id)}"
+                aria-label="${escapeHtml(displayTitle)} 카테고리 변경"
+                title="클릭해서 카테고리 변경"
+              >
+                ${optionsHtml}
+              </select>
               <button type="button" class="col-del-btn" style="opacity:0.75;" data-del-place="${escapeHtml(p.id)}" title="장소 삭제">×</button>
             </div>
             <div class="place-name">${escapeHtml(displayTitle)}</div>
@@ -2515,11 +3143,27 @@
         placesList.innerHTML = "";
         placesList.appendChild(grid);
 
+        placesList.querySelectorAll("[data-edit-place-cat]").forEach((sel) => {
+          sel.addEventListener("change", () => {
+            const pid = sel.dataset.editPlaceCat;
+            const nextCat = sel.value;
+            if (Core.updatePlaceCategory(trip, pid, nextCat)) {
+              scheduleSave();
+              renderScheduleSheet();
+              renderRouteSection();
+              renderPlacesPanel();
+              showToast(`카테고리를 '${nextCat}'(으)로 변경했어요`);
+            }
+          });
+        });
+
         placesList.querySelectorAll("[data-del-place]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const pid = btn.dataset.delPlace;
             trip.places = (trip.places || []).filter((p) => p.id !== pid);
             scheduleSave();
+            renderScheduleSheet();
+            renderRouteSection();
             renderPlacesPanel();
           });
         });
@@ -2546,6 +3190,8 @@
         nameInput.value = "";
         memoInput.value = "";
         scheduleSave();
+        renderScheduleSheet();
+        renderRouteSection();
         renderPlacesPanel();
         showToast("여행지를 추가했어요");
       });
