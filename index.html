@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리의 여행 일정</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #faf8fc;
+      --bg-tint: #f4eff8;
+      --surface: #ffffff;
+      --surface-soft: #fcfbfe;
+      --ink: #2c2a35;
+      --ink-secondary: #5e5a6e;
+      --muted: #8b869c;
+      --line: #e8e2ef;
+      --line-strong: #d8cfe3;
+
+      --blush-bg: #fcebf1;
+      --blush-mid: #f6cedc;
+      --blush-accent: #e06d94;
+      --blush-deep: #c35178;
+
+      --sky-bg: #eaf4fc;
+      --sky-mid: #cde4f7;
+      --sky-accent: #4c8ec2;
+
+      --mint-bg: #e7f7ef;
+      --mint-mid: #c3ebd7;
+      --mint-accent: #1d8a55;
+
+      --butter-bg: #fef7e3;
+      --butter-accent: #b3821c;
+
+      --lavender-bg: #f1ecfb;
+      --lavender-accent: #7a5ec7;
+
+      --danger: #d95c6f;
+      --danger-bg: #fdecef;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+
+      --shadow-soft: 0 8px 28px rgba(133, 108, 160, 0.08);
+      --shadow-card: 0 2px 12px rgba(133, 108, 160, 0.06);
+      --font-sans: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      --font-display: 'Gowun Dodum', 'Noto Sans KR', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(252, 235, 241, 0.9) 0%, rgba(252, 235, 241, 0) 42%),
+        radial-gradient(circle at 88% 12%, rgba(234, 244, 252, 0.85) 0%, rgba(234, 244, 252, 0) 44%),
+        radial-gradient(circle at 50% 95%, rgba(231, 247, 239, 0.65) 0%, rgba(231, 247, 239, 0) 48%);
+      background-attachment: fixed;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--blush-accent);
+      outline-offset: 2px;
+    }
+
+    /* ================= LOCK SCREEN ================= */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 18% 20%, #fcebf1 0%, transparent 45%),
+        radial-gradient(circle at 82% 24%, #eaf4fc 0%, transparent 45%),
+        radial-gradient(circle at 50% 85%, #e7f7ef 0%, transparent 50%),
+        #faf8fc;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    #lock-screen.unlocked {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .lock-card {
+      width: 100%;
+      max-width: 360px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(232, 226, 239, 0.95);
+      border-radius: 24px;
+      padding: 34px 28px 28px;
+      box-shadow: var(--shadow-soft);
+      text-align: center;
+    }
+
+    .lock-card.shake {
+      animation: shake 0.36s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      22% { transform: translateX(-8px); }
+      44% { transform: translateX(7px); }
+      66% { transform: translateX(-5px); }
+      84% { transform: translateX(4px); }
+    }
+
+    .lock-emblem {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 14px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--blush-bg) 0%, var(--lavender-bg) 100%);
+      border: 1px solid var(--blush-mid);
+      display: grid;
+      place-items: center;
+      color: var(--blush-accent);
+    }
+
+    .lock-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 400;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .lock-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
+
+    .pin-input-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .pin-input {
+      width: 100%;
+      height: 48px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface-soft);
+      text-align: center;
+      font-size: 20px;
+      letter-spacing: 0.4em;
+      padding: 0 42px;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .pin-input::placeholder {
+      letter-spacing: normal;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .pin-input:focus {
+      border-color: var(--blush-accent);
+      background: #ffffff;
+    }
+
+    .pin-toggle {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+
+    .pin-toggle:hover {
+      background: var(--bg-tint);
+      color: var(--ink);
+    }
+
+    .lock-error {
+      min-height: 20px;
+      font-size: 12.5px;
+      color: var(--danger);
+      margin-bottom: 12px;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .key-btn {
+      height: 44px;
+      border-radius: 12px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--line);
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink);
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .key-btn:hover {
+      background: var(--blush-bg);
+      border-color: var(--blush-mid);
+    }
+
+    .key-btn:active {
+      transform: scale(0.97);
+    }
+
+    .key-btn.key-sub {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      background: var(--surface-soft);
+    }
+
+    .lock-submit {
+      width: 100%;
+      height: 46px;
+      border-radius: var(--radius-md);
+      background: var(--blush-accent);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      transition: background-color 0.16s ease, transform 0.08s ease;
+    }
+
+    .lock-submit:hover {
+      background: var(--blush-deep);
+    }
+
+    .lock-submit:active {
+      transform: scale(0.99);
+    }
+
+    /* ================= MAIN APP ================= */
+    #app-shell {
+      display: none;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 56px;
+    }
+
+    #app-shell.visible {
+      display: block;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: var(--blush-bg);
+      border: 1px solid var(--blush-mid);
+      color: var(--blush-accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 400;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .sync-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sky-accent);
+      display: inline-block;
+    }
+
+    .status-dot.live {
+      background: var(--mint-accent);
+    }
+
+    .status-dot.dirty {
+      background: var(--butter-accent);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--blush-accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--blush-deep);
+    }
+
+    .btn-soft {
+      background: var(--surface);
+      border-color: var(--line-strong);
+      color: var(--ink);
+    }
+
+    .btn-soft:hover {
+      background: var(--bg-tint);
+      border-color: var(--blush-mid);
+    }
+
+    .btn-sky {
+      background: var(--sky-bg);
+      border-color: var(--sky-mid);
+      color: var(--sky-accent);
+    }
+
+    .btn-sky:hover {
+      background: #dceefa;
+    }
+
+    .btn-mint {
+      background: var(--mint-bg);
+      border-color: var(--mint-mid);
+      color: var(--mint-accent);
+    }
+
+    .btn-mint:hover {
+      background: #d7f2e5;
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-bg);
+      border-color: #f6ccd3;
+      color: var(--danger);
+    }
+
+    .btn-danger-soft:hover {
+      background: #fadbe1;
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 11px;
+      font-size: 12.5px;
+    }
+
+    /* Year & Trip Navigation */
+    .nav-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 18px;
+    }
+
+    .year-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 12px;
+    }
+
+    .row-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .year-chip {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-canvas);
+      border: 1px solid var(--line);
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .year-chip:hover {
+      border-color: var(--blush-mid);
+      color: var(--ink);
+    }
+
+    .year-chip.active {
+      background: var(--blush-bg);
+      border-color: var(--blush-accent);
+      color: var(--blush-deep);
+      font-weight: 600;
+    }
+
+    .year-count {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.78);
+      color: inherit;
+    }
+
+    .add-chip {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px dashed var(--line-strong);
+      color: var(--ink-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .add-chip:hover {
+      border-color: var(--blush-accent);
+      color: var(--blush-deep);
+      background: var(--blush-bg);
+    }
+
+    .trip-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .trip-pill {
+      min-height: 34px;
+      padding: 5px 14px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .trip-pill:hover {
+      border-color: var(--sky-mid);
+      background: var(--sky-bg);
+      color: var(--ink);
+    }
+
+    .trip-pill.active {
+      background: var(--sky-bg);
+      border-color: var(--sky-accent);
+      color: #265985;
+      font-weight: 600;
+    }
+
+    .empty-trips-hint {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 4px 2px;
+    }
+
+    /* Main Schedule Sheet */
+    .sheet-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 18px;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .trip-caption-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 240px;
+      flex: 1;
+    }
+
+    .trip-caption {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 400;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+      line-height: 1.35;
+      padding: 2px 6px;
+      margin-left: -6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .trip-caption:hover {
+      background: var(--bg-canvas);
+      border-color: var(--line);
+      cursor: text;
+    }
+
+    .trip-caption-hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .sheet-tools {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    /* Timetable (matching user's reference layout) */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border: 1.5px solid var(--line-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+
+    .schedule-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      min-width: 560px;
+    }
+
+    .schedule-table th,
+    .schedule-table td {
+      border-right: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line-strong);
+      vertical-align: middle;
+    }
+
+    .schedule-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .schedule-table th:last-child,
+    .schedule-table td:last-child {
+      border-right: none;
+    }
+
+    .col-time-header {
+      width: 86px;
+      background: var(--lavender-bg);
+      color: var(--lavender-accent);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 11px 8px;
+      text-align: center;
+      position: sticky;
+      left: 0;
+      z-index: 3;
+    }
+
+    .col-day-header {
+      background: var(--blush-bg);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 10px;
+      text-align: center;
+      min-width: 190px;
+    }
+
+    .col-day-header:nth-child(even) {
+      background: var(--sky-bg);
+    }
+
+    .day-header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .day-label-btn {
+      font-weight: 600;
+      color: var(--ink);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .day-label-btn:hover {
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .col-del-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 13px;
+      color: var(--muted);
+      display: inline-grid;
+      place-items: center;
+      opacity: 0;
+      transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .col-day-header:hover .col-del-btn,
+    .time-cell:hover .col-del-btn,
+    .col-del-btn:focus-visible {
+      opacity: 1;
+    }
+
+    .col-del-btn:hover {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .time-cell {
+      width: 86px;
+      background: var(--surface-soft);
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 8px 6px;
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-cell-inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+
+    .slot-cell {
+      padding: 0;
+      height: 46px;
+      background: #ffffff;
+      vertical-align: top;
+      transition: background-color 0.12s ease;
+    }
+
+    .slot-cell:hover {
+      background: #fdfaff;
+    }
+
+    .slot-cell.editing {
+      background: #fff9fb;
+      box-shadow: inset 0 0 0 2px var(--blush-accent);
+    }
+
+    .slot-display {
+      min-height: 45px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .slot-text {
+      font-size: 13.5px;
+      color: var(--ink);
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      line-height: 1.42;
+    }
+
+    .slot-text.placeholder {
+      color: transparent;
+      font-size: 12px;
+      user-select: none;
+    }
+
+    .slot-cell:hover .slot-text.placeholder {
+      color: #c8c1d4;
+    }
+
+    .map-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      align-self: flex-start;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--mint-bg);
+      border: 1px solid var(--mint-mid);
+      color: var(--mint-accent);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      max-width: 100%;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .map-pill:hover {
+      background: #d5f2e4;
+      border-color: var(--mint-accent);
+    }
+
+    .map-pill-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 170px;
+    }
+
+    /* Inline cell editor */
+    .slot-editor {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slot-input {
+      width: 100%;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: #ffffff;
+      font-size: 13px;
+    }
+
+    .slot-input:focus {
+      border-color: var(--blush-accent);
+    }
+
+    .slot-place-input {
+      width: 100%;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--mint-mid);
+      background: #f6fcf9;
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .slot-place-input:focus {
+      border-color: var(--mint-accent);
+      background: #ffffff;
+    }
+
+    .slot-editor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .slot-editor-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .mini-btn {
+      height: 25px;
+      padding: 0 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .mini-btn.save {
+      background: var(--blush-accent);
+      color: #ffffff;
+    }
+
+    .mini-btn.cancel {
+      background: var(--bg-tint);
+      color: var(--ink-secondary);
+    }
+
+    .mini-btn.clear {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .table-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    /* Places / Naver Map Panel */
+    .places-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 400;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .place-add-form {
+      display: grid;
+      grid-template-columns: 1.5fr 110px 1.2fr auto;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .field-input, .field-select {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-soft);
+      font-size: 13px;
+    }
+
+    .field-input:focus, .field-select:focus {
+      border-color: var(--mint-accent);
+      background: #ffffff;
+    }
+
+    .places-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 10px;
+    }
+
+    .place-item {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      background: var(--surface-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .place-item:hover {
+      border-color: var(--mint-mid);
+      background: #ffffff;
+    }
+
+    .place-item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .place-cat {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--lavender-bg);
+      color: var(--lavender-accent);
+    }
+
+    .place-cat[data-cat="맛집"] { background: var(--blush-bg); color: var(--blush-deep); }
+    .place-cat[data-cat="카페"] { background: var(--butter-bg); color: var(--butter-accent); }
+    .place-cat[data-cat="숙소"] { background: var(--sky-bg); color: var(--sky-accent); }
+    .place-cat[data-cat="관광"] { background: var(--mint-bg); color: var(--mint-accent); }
+
+    .place-name {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .place-memo {
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .place-item-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+
+    .naver-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--mint-bg);
+      border: 1px solid var(--mint-mid);
+      color: var(--mint-accent);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .naver-link-btn:hover {
+      background: #d5f2e4;
+      border-color: var(--mint-accent);
+    }
+
+    .naver-badge-n {
+      display: inline-grid;
+      place-items: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      background: #03c75a;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .place-empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+    }
+
+    /* Empty state when no trip exists in year */
+    .empty-sheet {
+      text-align: center;
+      padding: 48px 20px;
+    }
+
+    .empty-sheet p {
+      color: var(--ink-secondary);
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(44, 42, 53, 0.34);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(44, 42, 53, 0.16);
+    }
+
+    .modal-box.wide {
+      max-width: 560px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 400;
+    }
+
+    .modal-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+    }
+
+    .modal-close:hover {
+      background: var(--bg-tint);
+      color: var(--ink);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-bottom: 5px;
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .modal-box .field-input,
+    .modal-box .field-select,
+    .modal-box textarea {
+      width: 100%;
+    }
+
+    .modal-box textarea {
+      min-height: 82px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-soft);
+      resize: vertical;
+      font-size: 12.5px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .sync-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      background: var(--surface-soft);
+      margin-bottom: 12px;
+    }
+
+    .sync-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sync-card-desc {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+
+    .sync-steps {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px 10px 26px;
+      margin-bottom: 10px;
+      line-height: 1.65;
+    }
+
+    .sync-actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .badge-rec {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: var(--radius-pill);
+      background: var(--mint-bg);
+      color: var(--mint-accent);
+      font-weight: 600;
+    }
+
+    /* Toast */
+    #toast-wrap {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(44, 42, 53, 0.92);
+      color: #ffffff;
+      padding: 9px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(44, 42, 53, 0.2);
+      animation: toastIn 0.2s ease;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 720px) {
+      #app-shell {
+        padding: 14px 12px 44px;
+      }
+
+      .sheet-card, .places-card, .nav-panel {
+        padding: 16px 14px;
+      }
+
+      .place-add-form {
+        grid-template-columns: 1fr;
+      }
+
+      .trip-caption {
+        font-size: 18px;
+      }
+
+      .col-day-header {
+        min-width: 158px;
+      }
+
+      .form-row-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      #lock-screen, .topbar-actions, .nav-panel, .sheet-tools, .table-footer-bar, .place-add-form, .col-del-btn {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+      .sheet-card, .places-card {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= PASSWORD LOCK SCREEN ================= -->
+  <div id="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div class="lock-card" id="lock-card">
+      <div class="lock-emblem" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="3"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          <path d="M12 15.2c.55-.62 1.6-.52 1.85.22.26.76-.5 1.54-1.85 2.48-1.35-.94-2.11-1.72-1.85-2.48.25-.74 1.3-.84 1.85-.22z" fill="currentColor" stroke="none"></path>
+        </svg>
+      </div>
+      <h1 class="lock-title" id="lock-title">우리의 여행 수첩</h1>
+      <p class="lock-desc">비밀번호를 입력하고 확인을 눌러 들어가세요</p>
+
+      <form id="lock-form" autocomplete="off">
+        <div class="pin-input-wrap">
+          <input
+            type="password"
+            id="pin-input"
+            class="pin-input"
+            inputmode="numeric"
+            maxlength="8"
+            placeholder="비밀번호 4자리 입력"
+            aria-label="비밀번호 입력"
+            autofocus
+          />
+          <button type="button" class="pin-toggle" id="pin-toggle" title="비밀번호 보기" aria-label="비밀번호 보기">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+
+        <div class="lock-error" id="lock-error" role="alert"></div>
+
+        <div class="keypad" aria-label="숫자 키패드">
+          <button type="button" class="key-btn" data-key="1">1</button>
+          <button type="button" class="key-btn" data-key="2">2</button>
+          <button type="button" class="key-btn" data-key="3">3</button>
+          <button type="button" class="key-btn" data-key="4">4</button>
+          <button type="button" class="key-btn" data-key="5">5</button>
+          <button type="button" class="key-btn" data-key="6">6</button>
+          <button type="button" class="key-btn" data-key="7">7</button>
+          <button type="button" class="key-btn" data-key="8">8</button>
+          <button type="button" class="key-btn" data-key="9">9</button>
+          <button type="button" class="key-btn key-sub" data-key="clear">지우기</button>
+          <button type="button" class="key-btn" data-key="0">0</button>
+          <button type="button" class="key-btn key-sub" data-key="back">⌫</button>
+        </div>
+
+        <button type="submit" class="lock-submit" id="lock-submit">확인</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MAIN APPLICATION ================= -->
+  <div id="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s-6.5-4.35-9-8.5C1.1 9.35 2.7 5.5 6.4 5.1c2-.22 3.7.82 4.6 2.15.9-1.33 2.6-2.37 4.6-2.15 3.7.4 5.3 4.25 3.4 7.4C18.5 16.65 12 21 12 21z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">우리의 여행 일정</h1>
+          <div class="sync-status" id="sync-status">
+            <span class="status-dot" id="status-dot"></span>
+            <span id="status-text">이 기기에 자동 저장 중</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-sky" id="btn-open-sync">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+          </svg>
+          함께 쓰기 · 공유
+        </button>
+        <button type="button" class="btn btn-soft" id="btn-pull-now" style="display:none;" title="상대방 수정 내용 불러오기">
+          새로고침
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-save-now">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+          저장
+        </button>
+        <button type="button" class="btn btn-soft" id="btn-lock" title="화면 잠그기">
+          잠금
+        </button>
+      </div>
+    </header>
+
+    <!-- Year Captions & Trips Navigation -->
+    <section class="nav-panel" aria-label="년도별 여행 선택">
+      <div class="year-row" id="year-row"></div>
+      <div class="trip-row" id="trip-row"></div>
+    </section>
+
+    <!-- Main Timetable Sheet -->
+    <main id="sheet-container"></main>
+
+    <!-- Places / Naver Map Quick List -->
+    <section class="places-card" id="places-section" style="display:none;">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">
+            <span>가볼 곳 · 네이버 지도</span>
+          </h2>
+          <p class="section-sub">장소 이름이나 네이버 지도 링크를 추가하면 클릭 한 번으로 네이버 지도가 열려요</p>
+        </div>
+      </div>
+
+      <form class="place-add-form" id="place-add-form">
+        <input
+          type="text"
+          id="place-name-input"
+          class="field-input"
+          placeholder="장소 이름 또는 네이버 지도 링크 (예: 뮤지엄산)"
+          required
+        />
+        <select id="place-cat-input" class="field-select" aria-label="장소 분류">
+          <option value="관광">관광</option>
+          <option value="맛집">맛집</option>
+          <option value="카페">카페</option>
+          <option value="숙소">숙소</option>
+          <option value="기타">기타</option>
+        </select>
+        <input
+          type="text"
+          id="place-memo-input"
+          class="field-input"
+          placeholder="간단 메모 (선택)"
+        />
+        <button type="submit" class="btn btn-mint">+ 장소 추가</button>
+      </form>
+
+      <div id="places-list"></div>
+    </section>
+  </div>
+
+  <!-- ================= MODAL: NEW / EDIT TRIP ================= -->
+  <div class="modal-backdrop" id="trip-modal" role="dialog" aria-modal="true" aria-labelledby="trip-modal-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 class="modal-title" id="trip-modal-title">새 여행 일정 추가</h2>
+        <button type="button" class="modal-close" data-close-modal="trip-modal" aria-label="닫기">×</button>
+      </div>
+      <form id="trip-form">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="trip-year-input">년도 캡션</label>
+            <input type="number" id="trip-year-input" class="field-input" min="2020" max="2099" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="trip-title-input">여행 이름</label>
+            <input type="text" id="trip-title-input" class="field-input" placeholder="예: 강원도 여행" required />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="trip-start-input">시작 날짜</label>
+            <input type="date" id="trip-start-input" class="field-input" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="trip-end-input">종료 날짜</label>
+            <input type="date" id="trip-end-input" class="field-input" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="trip-caption-preview">생성될 여행 캡션</label>
+          <input type="text" id="trip-caption-preview" class="field-input" placeholder="2026.12.30. ~ 2026.12.31. 강원도 여행" />
+        </div>
+
+        <div class="form-row-2" id="trip-hours-row">
+          <div class="form-group">
+            <label class="form-label" for="trip-start-hour">시작 시간</label>
+            <select id="trip-start-hour" class="field-select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="trip-end-hour">종료 시간</label>
+            <select id="trip-end-hour" class="field-select"></select>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-soft" data-close-modal="trip-modal">취소</button>
+          <button type="submit" class="btn btn-primary" id="trip-modal-submit">추가하고 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: ADD YEAR ================= -->
+  <div class="modal-backdrop" id="year-modal" role="dialog" aria-modal="true" aria-labelledby="year-modal-title">
+    <div class="modal-box" style="max-width:360px;">
+      <div class="modal-head">
+        <h2 class="modal-title" id="year-modal-title">새 년도 캡션 추가</h2>
+        <button type="button" class="modal-close" data-close-modal="year-modal" aria-label="닫기">×</button>
+      </div>
+      <form id="year-form">
+        <div class="form-group">
+          <label class="form-label" for="new-year-input">추가할 년도</label>
+          <input type="number" id="new-year-input" class="field-input" min="2020" max="2099" placeholder="예: 2027" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-soft" data-close-modal="year-modal">취소</button>
+          <button type="submit" class="btn btn-primary">년도 추가</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SHARED EDITING & SYNC ================= -->
+  <div class="modal-backdrop" id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal-box wide">
+      <div class="modal-head">
+        <h2 class="modal-title" id="sync-modal-title">둘이 함께 수정하고 저장하기</h2>
+        <button type="button" class="modal-close" data-close-modal="sync-modal" aria-label="닫기">×</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="editor-name-input">내 이름 표시 (마지막 저장 기록용)</label>
+        <input type="text" id="editor-name-input" class="field-input" placeholder="예: 나 / 짝꿍" />
+      </div>
+
+      <!-- Option 1: Firebase Realtime Sync -->
+      <div class="sync-card">
+        <div class="sync-card-title">
+          1. 실시간 클라우드 공동 편집 <span class="badge-rec">추천</span>
+        </div>
+        <p class="sync-card-desc">
+          무료 Firebase Realtime Database 주소만 한 번 넣으면 두 사람 폰·PC에서 수정할 때마다 실시간으로 함께 저장돼요.
+        </p>
+        <ol class="sync-steps">
+          <li>Firebase 콘솔에서 새 프로젝트 생성 → <strong>Realtime Database</strong> 만들기 (테스트 모드)</li>
+          <li>생성된 데이터베이스 URL(<code>https://...firebaseio.com</code> 또는 <code>...firebasedatabase.app</code>) 복사</li>
+          <li>아래에 붙여넣고 <strong>실시간 연결</strong> 누른 뒤, <strong>동기화 링크 복사</strong>로 상대방에게 공유!</li>
+        </ol>
+        <div class="form-group" style="margin-bottom:8px;">
+          <input
+            type="url"
+            id="firebase-url-input"
+            class="field-input"
+            placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app"
+          />
+        </div>
+        <div class="sync-actions-row">
+          <button type="button" class="btn btn-mint btn-sm" id="btn-connect-firebase">실시간 연결</button>
+          <button type="button" class="btn btn-sky btn-sm" id="btn-copy-sync-link">동기화 설정 링크 복사</button>
+          <button type="button" class="btn btn-danger-soft btn-sm" id="btn-disconnect-firebase" style="display:none;">연결 해제</button>
+        </div>
+      </div>
+
+      <!-- Option 2: Share Code (No server needed) -->
+      <div class="sync-card">
+        <div class="sync-card-title">2. 서버 없이 카톡으로 일정 주고받기</div>
+        <p class="sync-card-desc">
+          클라우드 설정 없이도 현재 전체 일정을 공유 코드로 복사해서 카톡으로 보내고, 상대방이 붙여넣어 이어서 수정할 수 있어요.
+        </p>
+        <textarea id="share-code-box" placeholder="상대방에게 받은 공유 코드를 여기에 붙여넣고 '코드 불러오기'를 누르세요"></textarea>
+        <div class="sync-actions-row">
+          <button type="button" class="btn btn-soft btn-sm" id="btn-copy-share-code">현재 일정 코드 복사</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-import-share-code">코드 불러오기</button>
+        </div>
+      </div>
+
+      <!-- Option 3: JSON File Backup -->
+      <div class="sync-card" style="margin-bottom:0;">
+        <div class="sync-card-title">3. 파일로 저장 / 불러오기 (백업)</div>
+        <p class="sync-card-desc">전체 여행 일정을 JSON 파일로 저장해 두거나 다른 기기에서 불러올 수 있어요.</p>
+        <div class="sync-actions-row">
+          <button type="button" class="btn btn-soft btn-sm" id="btn-export-json">JSON 파일 저장</button>
+          <label class="btn btn-soft btn-sm" for="import-json-input" style="cursor:pointer;">JSON 파일 불러오기</label>
+          <input type="file" id="import-json-input" accept=".json,application/json" style="display:none;" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-wrap" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 설정: GitHub Pages 등에 올려두고 두 분이 바로 실시간 공유하려면
+      // 아래 따옴표 안에 Firebase Realtime Database URL을 적어두세요.
+      // 예: const DEFAULT_FIREBASE_URL = "https://our-trip-default-rtdb.asia-southeast1.firebasedatabase.app";
+      // =========================================================
+      const DEFAULT_FIREBASE_URL = "https://couple-travel-1007-default-rtdb.asia-southeast1.firebasedatabase.app";
+      const PASSCODE = "1007";
+      const STORAGE_KEY = "couple_travel_planner_data_v1";
+      const SETTINGS_KEY = "couple_travel_planner_settings_v1";
+      const WEEKDAYS_KO = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+
+      // Initial sample data faithfully matching the user's reference image
+      function createDefaultData() {
+        const sampleTripId = "trip_2026_gangwon";
+        return {
+          years: [2026],
+          activeYear: 2026,
+          activeTripId: sampleTripId,
+          updatedAt: 0,
+          updatedBy: "기본 일정",
+          trips: [
+            {
+              id: sampleTripId,
+              year: 2026,
+              startDate: "2026-12-30",
+              endDate: "2026-12-31",
+              title: "강원도 여행",
+              caption: "2026.12.30. ~ 2026.12.31. 강원도 여행",
+              days: [
+                { id: "d1", date: "2026-12-30", label: "12/30 (수요일)" },
+                { id: "d2", date: "2026-12-31", label: "12/31 (목요일)" }
+              ],
+              times: [
+                "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
+                "13:00", "14:00", "15:00", "16:00", "17:00", "18:00",
+                "19:00", "20:00", "21:00", "22:00"
+              ],
+              cells: {
+                "08:00__d1": { text: "기상 및 소래포구 출발", place: "소래포구" },
+                "09:00__d1": { text: "아림이 픽업 후 출발", place: "" },
+                "10:00__d1": { text: "이동", place: "" },
+                "11:00__d1": { text: "이동", place: "" },
+                "12:00__d1": { text: "점심식사 (식당미정)", place: "" },
+                "13:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
+                "14:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
+                "15:00__d1": { text: "뮤지엄산 관람", place: "뮤지엄산" },
+                "16:00__d1": { text: "숙소 이동", place: "" },
+                "17:00__d1": { text: "체크인 및 짐정리", place: "" },
+                "18:00__d1": { text: "휴식", place: "" },
+                "19:00__d1": { text: "저녁식사 (메뉴미정)", place: "" },
+                "20:00__d1": { text: "저녁식사 (메뉴미정)", place: "" },
+                "21:00__d1": { text: "휴식", place: "" },
+                "22:00__d1": { text: "휴식", place: "" },
+                "09:00__d2": { text: "기상", place: "" },
+                "10:00__d2": { text: "휴식", place: "" },
+                "11:00__d2": { text: "체크아웃", place: "" }
+              },
+              places: [
+                { id: "p1", name: "소래포구", category: "기타", memo: "출발지" },
+                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람" }
+              ]
+            }
+          ]
+        };
+      }
+
+      // ================= STATE =================
+      let state = loadLocalData();
+      let settings = loadSettings();
+      let editingCellKey = null;
+      let editingTripId = null; // null = create mode, string = edit mode
+      let isUnlocked = false;
+      let syncPollTimer = null;
+      let saveDebounceTimer = null;
+      let hasUnsavedCloudChanges = false;
+
+      // ================= DOM REFS =================
+      const lockScreen = document.getElementById("lock-screen");
+      const lockCard = document.getElementById("lock-card");
+      const lockForm = document.getElementById("lock-form");
+      const pinInput = document.getElementById("pin-input");
+      const pinToggle = document.getElementById("pin-toggle");
+      const lockError = document.getElementById("lock-error");
+      const appShell = document.getElementById("app-shell");
+
+      const statusDot = document.getElementById("status-dot");
+      const statusText = document.getElementById("status-text");
+      const btnPullNow = document.getElementById("btn-pull-now");
+      const yearRow = document.getElementById("year-row");
+      const tripRow = document.getElementById("trip-row");
+      const sheetContainer = document.getElementById("sheet-container");
+      const placesSection = document.getElementById("places-section");
+      const placesList = document.getElementById("places-list");
+
+      // ================= UTILITIES =================
+      function uid(prefix = "id") {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function escapeHtml(str = "") {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function getNaverMapUrl(placeOrUrl) {
+        const trimmed = (placeOrUrl || "").trim();
+        if (!trimmed) return "";
+        if (/^https?:\/\//i.test(trimmed)) {
+          return trimmed;
+        }
+        return `https://map.naver.com/p/search/${encodeURIComponent(trimmed)}`;
+      }
+
+      function formatPlaceDisplay(placeOrUrl) {
+        const trimmed = (placeOrUrl || "").trim();
+        if (/^https?:\/\//i.test(trimmed)) {
+          return "네이버 지도 링크";
+        }
+        return trimmed;
+      }
+
+      function formatDateDots(isoDate) {
+        if (!isoDate) return "";
+        const [y, m, d] = isoDate.split("-");
+        if (!y || !m || !d) return isoDate;
+        return `${y}.${m}.${d}.`;
+      }
+
+      function formatDayHeader(isoDate) {
+        const [y, m, d] = isoDate.split("-").map(Number);
+        const dt = new Date(y, m - 1, d);
+        const wd = WEEKDAYS_KO[dt.getDay()];
+        return `${m}/${d} (${wd})`;
+      }
+
+      function generateDaysBetween(startIso, endIso) {
+        const [sy, sm, sd] = startIso.split("-").map(Number);
+        const [ey, em, ed] = endIso.split("-").map(Number);
+        const start = new Date(sy, sm - 1, sd);
+        const end = new Date(ey, em - 1, ed);
+        const days = [];
+        const cur = new Date(start);
+        let guard = 0;
+        while (cur <= end && guard < 31) {
+          const y = cur.getFullYear();
+          const m = String(cur.getMonth() + 1).padStart(2, "0");
+          const d = String(cur.getDate()).padStart(2, "0");
+          const iso = `${y}-${m}-${d}`;
+          days.push({
+            id: uid("day"),
+            date: iso,
+            label: formatDayHeader(iso)
+          });
+          cur.setDate(cur.getDate() + 1);
+          guard++;
+        }
+        return days;
+      }
+
+      function generateHours(startHour, endHour) {
+        const list = [];
+        for (let h = startHour; h <= endHour; h++) {
+          list.push(`${String(h).padStart(2, "0")}:00`);
+        }
+        return list;
+      }
+
+      function buildTripCaption(startIso, endIso, title) {
+        const t = (title || "").trim();
+        if (startIso && endIso) {
+          if (startIso === endIso) {
+            return `${formatDateDots(startIso)} ${t}`.trim();
+          }
+          return `${formatDateDots(startIso)} ~ ${formatDateDots(endIso)} ${t}`.trim();
+        }
+        return t || "새 여행 일정";
+      }
+
+      function formatTimeStamp(ts) {
+        if (!ts) return "";
+        const d = new Date(ts);
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+
+      function showToast(msg) {
+        const wrap = document.getElementById("toast-wrap");
+        const el = document.createElement("div");
+        el.className = "toast";
+        el.textContent = msg;
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 2300);
+      }
+
+      // ================= STORAGE & SYNC =================
+      function normalizeFirebaseUrl(url) {
+        let clean = (url || "").trim().replace(/\/+$/, "");
+        if (!clean) return "";
+        if (!/^https?:\/\//i.test(clean)) clean = "https://" + clean;
+        return clean;
+      }
+
+      function loadSettings() {
+        let saved = {};
+        try {
+          saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        } catch {
+          saved = {};
+        }
+
+        // Check URL query param ?sync=BASE64_FIREBASE_URL for easy partner onboarding
+        const params = new URLSearchParams(window.location.search);
+        const syncParam = params.get("sync");
+        if (syncParam) {
+          try {
+            const decodedUrl = decodeURIComponent(atob(syncParam));
+            if (decodedUrl) {
+              saved.firebaseUrl = normalizeFirebaseUrl(decodedUrl);
+              localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
+            }
+          } catch {}
+        }
+
+        return {
+          firebaseUrl: normalizeFirebaseUrl(saved.firebaseUrl || DEFAULT_FIREBASE_URL),
+          editorName: saved.editorName || ""
+        };
+      }
+
+      function saveSettings() {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      }
+
+      function loadLocalData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultData();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.trips)) return createDefaultData();
+          if (!Array.isArray(parsed.years) || parsed.years.length === 0) {
+            const yrSet = new Set(parsed.trips.map((t) => Number(t.year) || 2026));
+            parsed.years = Array.from(yrSet).sort((a, b) => a - b);
+          }
+          return parsed;
+        } catch {
+          return createDefaultData();
+        }
+      }
+
+      function persistLocal(markUpdated = true) {
+        if (markUpdated) {
+          state.updatedAt = Date.now();
+          state.updatedBy = settings.editorName.trim() || "함께 작성";
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateSyncStatusUI();
+      }
+
+      function scheduleSave(immediateCloud = false) {
+        persistLocal(true);
+        if (!settings.firebaseUrl) return;
+
+        hasUnsavedCloudChanges = true;
+        updateSyncStatusUI();
+
+        clearTimeout(saveDebounceTimer);
+        if (immediateCloud) {
+          pushToCloud(true);
+        } else {
+          saveDebounceTimer = setTimeout(() => {
+            pushToCloud(false);
+          }, 900);
+        }
+      }
+
+      async function pushToCloud(showFeedback = false) {
+        if (!settings.firebaseUrl) return;
+        const endpoint = `${settings.firebaseUrl}/couple_travel_planner.json`;
+        try {
+          const res = await fetch(endpoint, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(state)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          hasUnsavedCloudChanges = false;
+          updateSyncStatusUI();
+          if (showFeedback) showToast("클라우드에 저장했어요");
+        } catch (err) {
+          console.error(err);
+          updateSyncStatusUI("클라우드 저장 실패 (설정 확인 필요)");
+          if (showFeedback) showToast("클라우드 저장에 실패했어요. DB 주소를 확인해 주세요.");
+        }
+      }
+
+      async function pullFromCloud(silent = true) {
+        if (!settings.firebaseUrl || editingCellKey) return;
+        const endpoint = `${settings.firebaseUrl}/couple_travel_planner.json`;
+        try {
+          const res = await fetch(endpoint, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const remote = await res.json();
+          if (!remote || !Array.isArray(remote.trips)) {
+            // Remote is empty — initialize remote with current local data
+            persistLocal(true);
+            await pushToCloud(false);
+            return;
+          }
+          const remoteTs = Number(remote.updatedAt || 0);
+          const localTs = Number(state.updatedAt || 0);
+          if ((localTs === 0 || remoteTs > localTs) && !hasUnsavedCloudChanges) {
+            const currentYear = state.activeYear;
+            const currentTripId = state.activeTripId;
+            state = remote;
+            // Preserve user's current view if that trip still exists
+            if (state.trips.some((t) => t.id === currentTripId)) {
+              state.activeTripId = currentTripId;
+              state.activeYear = currentYear;
+            }
+            persistLocal(false);
+            renderAll();
+            if (!silent) showToast("최신 일정을 불러왔어요");
+            else if (localTs > 0) showToast("상대방이 수정한 일정이 반영되었어요");
+          } else if (!silent) {
+            showToast("이미 최신 일정이에요");
+          }
+          updateSyncStatusUI();
+        } catch (err) {
+          console.error(err);
+          if (!silent) showToast("불러오기에 실패했어요. 연결을 확인해 주세요.");
+        }
+      }
+
+      function startCloudPolling() {
+        stopCloudPolling();
+        if (!settings.firebaseUrl) return;
+        pullFromCloud(true);
+        syncPollTimer = setInterval(() => {
+          if (isUnlocked && document.visibilityState === "visible") {
+            pullFromCloud(true);
+          }
+        }, 5000);
+      }
+
+      function stopCloudPolling() {
+        if (syncPollTimer) {
+          clearInterval(syncPollTimer);
+          syncPollTimer = null;
+        }
+      }
+
+      function updateSyncStatusUI(customError = "") {
+        btnPullNow.style.display = settings.firebaseUrl ? "inline-flex" : "none";
+        if (customError) {
+          statusDot.className = "status-dot dirty";
+          statusText.textContent = customError;
+          return;
+        }
+        const timeStr = formatTimeStamp(state.updatedAt);
+        const who = state.updatedBy ? `${state.updatedBy} · ` : "";
+        if (settings.firebaseUrl) {
+          statusDot.className = hasUnsavedCloudChanges ? "status-dot dirty" : "status-dot live";
+          statusText.textContent = hasUnsavedCloudChanges
+            ? "실시간 공유 · 동기화 중..."
+            : `실시간 공유 중 (${who}${timeStr} 저장)`;
+        } else {
+          statusDot.className = "status-dot";
+          statusText.textContent = `이 기기 저장됨 (${timeStr})`;
+        }
+      }
+
+      // ================= SHARE CODE (UTF-8 SAFE BASE64) =================
+      function encodeShareData(obj) {
+        const json = JSON.stringify(obj);
+        const bytes = new TextEncoder().encode(json);
+        let binary = "";
+        bytes.forEach((b) => { binary += String.fromCharCode(b); });
+        return "TRIP1:" + btoa(binary);
+      }
+
+      function decodeShareData(code) {
+        const trimmed = (code || "").trim();
+        const payload = trimmed.startsWith("TRIP1:") ? trimmed.slice(6) : trimmed;
+        const binary = atob(payload);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const json = new TextDecoder().decode(bytes);
+        const parsed = JSON.parse(json);
+        if (!parsed || !Array.isArray(parsed.trips)) {
+          throw new Error("Invalid format");
+        }
+        return parsed;
+      }
+
+      // ================= ACTIVE TRIP HELPERS =================
+      function getTripsForYear(year) {
+        return state.trips
+          .filter((t) => Number(t.year) === Number(year))
+          .sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""));
+      }
+
+      function getActiveTrip() {
+        let trip = state.trips.find((t) => t.id === state.activeTripId);
+        if (trip && Number(trip.year) === Number(state.activeYear)) {
+          return trip;
+        }
+        const yearTrips = getTripsForYear(state.activeYear);
+        if (yearTrips.length > 0) {
+          state.activeTripId = yearTrips[0].id;
+          return yearTrips[0];
+        }
+        state.activeTripId = null;
+        return null;
+      }
+
+      // ================= RENDERING =================
+      function renderAll() {
+        renderYearAndTripNav();
+        renderScheduleSheet();
+        renderPlacesPanel();
+        updateSyncStatusUI();
+      }
+
+      function renderYearAndTripNav() {
+        const sortedYears = Array.from(new Set(state.years.map(Number))).sort((a, b) => a - b);
+        state.years = sortedYears;
+        if (!sortedYears.includes(Number(state.activeYear))) {
+          state.activeYear = sortedYears[0] || new Date().getFullYear();
+        }
+
+        // Year caption chips
+        yearRow.innerHTML = `<span class="row-label">년도별 캡션</span>`;
+        sortedYears.forEach((yr) => {
+          const count = getTripsForYear(yr).length;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `year-chip${Number(state.activeYear) === yr ? " active" : ""}`;
+          btn.innerHTML = `${yr}년 <span class="year-count">${count}</span>`;
+          btn.addEventListener("click", () => {
+            commitActiveCellIfAny();
+            state.activeYear = yr;
+            const list = getTripsForYear(yr);
+            state.activeTripId = list.length ? list[0].id : null;
+            persistLocal(false);
+            renderAll();
+          });
+          yearRow.appendChild(btn);
+        });
+
+        const addYearBtn = document.createElement("button");
+        addYearBtn.type = "button";
+        addYearBtn.className = "add-chip";
+        addYearBtn.textContent = "+ 년도 추가";
+        addYearBtn.addEventListener("click", openYearModal);
+        yearRow.appendChild(addYearBtn);
+
+        // Trips under active year
+        const yearTrips = getTripsForYear(state.activeYear);
+        const activeTrip = getActiveTrip();
+
+        tripRow.innerHTML = `<span class="row-label">${state.activeYear}년 여행</span>`;
+        if (yearTrips.length === 0) {
+          const hint = document.createElement("span");
+          hint.className = "empty-trips-hint";
+          hint.textContent = "아직 등록된 여행이 없어요.";
+          tripRow.appendChild(hint);
+        } else {
+          yearTrips.forEach((trip) => {
+            const pill = document.createElement("button");
+            pill.type = "button";
+            pill.className = `trip-pill${activeTrip && activeTrip.id === trip.id ? " active" : ""}`;
+            pill.textContent = trip.caption || trip.title;
+            pill.addEventListener("click", () => {
+              commitActiveCellIfAny();
+              state.activeTripId = trip.id;
+              persistLocal(false);
+              renderAll();
+            });
+            tripRow.appendChild(pill);
+          });
+        }
+
+        const addTripBtn = document.createElement("button");
+        addTripBtn.type = "button";
+        addTripBtn.className = "add-chip";
+        addTripBtn.textContent = `+ ${state.activeYear}년 여행 추가`;
+        addTripBtn.addEventListener("click", () => openTripModal(null));
+        tripRow.appendChild(addTripBtn);
+      }
+
+      function renderScheduleSheet() {
+        const trip = getActiveTrip();
+        if (!trip) {
+          sheetContainer.innerHTML = `
+            <div class="sheet-card empty-sheet">
+              <p><strong>${state.activeYear}년</strong>에 아직 여행 일정이 없어요.<br/>새 여행 일정을 만들어 계획을 채워보세요.</p>
+              <button type="button" class="btn btn-primary" id="btn-empty-add-trip">+ ${state.activeYear}년 새 여행 만들기</button>
+            </div>
+          `;
+          document.getElementById("btn-empty-add-trip").addEventListener("click", () => openTripModal(null));
+          placesSection.style.display = "none";
+          return;
+        }
+
+        placesSection.style.display = "block";
+
+        // Build timetable HTML
+        const dayHeadersHtml = trip.days.map((day, idx) => `
+          <th class="col-day-header" data-day-id="${escapeHtml(day.id)}">
+            <div class="day-header-inner">
+              <button type="button" class="day-label-btn" data-edit-day="${escapeHtml(day.id)}" title="클릭해서 날짜 이름 수정">
+                ${escapeHtml(day.label)}
+              </button>
+              ${trip.days.length > 1 ? `<button type="button" class="col-del-btn" data-del-day="${escapeHtml(day.id)}" title="이 날짜 열 삭제">×</button>` : ""}
+            </div>
+          </th>
+        `).join("");
+
+        const rowsHtml = trip.times.map((timeStr) => {
+          const cellsHtml = trip.days.map((day) => {
+            const key = `${timeStr}__${day.id}`;
+            const cell = (trip.cells && trip.cells[key]) || { text: "", place: "" };
+            const isEditing = editingCellKey === key;
+
+            if (isEditing) {
+              return `
+                <td class="slot-cell editing" data-cell-key="${escapeHtml(key)}">
+                  <div class="slot-editor">
+                    <input
+                      type="text"
+                      class="slot-input"
+                      id="active-slot-text"
+                      value="${escapeHtml(cell.text || "")}"
+                      placeholder="일정 입력 (예: 뮤지엄산 관람)"
+                    />
+                    <input
+                      type="text"
+                      class="slot-place-input"
+                      id="active-slot-place"
+                      value="${escapeHtml(cell.place || "")}"
+                      placeholder="네이버 지도 장소명 또는 링크 (선택)"
+                    />
+                    <div class="slot-editor-actions">
+                      <button type="button" class="mini-btn clear" id="active-slot-clear">비우기</button>
+                      <div class="slot-editor-btns">
+                        <button type="button" class="mini-btn cancel" id="active-slot-cancel">취소</button>
+                        <button type="button" class="mini-btn save" id="active-slot-save">완료</button>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              `;
+            }
+
+            const hasText = Boolean(cell.text && cell.text.trim());
+            const hasPlace = Boolean(cell.place && cell.place.trim());
+            const mapHref = hasPlace ? getNaverMapUrl(cell.place) : "";
+
+            return `
+              <td class="slot-cell" data-cell-key="${escapeHtml(key)}">
+                <div class="slot-display" data-open-cell="${escapeHtml(key)}">
+                  ${hasText
+                    ? `<div class="slot-text">${escapeHtml(cell.text)}</div>`
+                    : `<div class="slot-text placeholder">+ 일정 입력</div>`
+                  }
+                  ${hasPlace ? `
+                    <a
+                      href="${escapeHtml(mapHref)}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="map-pill"
+                      title="네이버 지도에서 '${escapeHtml(cell.place)}' 열기"
+                    >
+                      <span class="naver-badge-n">N</span>
+                      <span class="map-pill-text">${escapeHtml(formatPlaceDisplay(cell.place))}</span>
+                    </a>
+                  ` : ""}
+                </div>
+              </td>
+            `;
+          }).join("");
+
+          return `
+            <tr>
+              <td class="time-cell">
+                <div class="time-cell-inner">
+                  <span>${escapeHtml(timeStr)}</span>
+                  ${trip.times.length > 1 ? `<button type="button" class="col-del-btn" data-del-time="${escapeHtml(timeStr)}" title="${escapeHtml(timeStr)} 행 삭제">×</button>` : ""}
+                </div>
+              </td>
+              ${cellsHtml}
+            </tr>
+          `;
+        }).join("");
+
+        sheetContainer.innerHTML = `
+          <section class="sheet-card" aria-label="여행 시간표">
+            <div class="sheet-header">
+              <div class="trip-caption-wrap">
+                <h2 class="trip-caption" id="editable-trip-caption" title="클릭해서 여행 캡션 수정">${escapeHtml(trip.caption)}</h2>
+                <span class="trip-caption-hint">표의 칸을 클릭하면 일정과 네이버 지도 장소를 바로 입력할 수 있어요</span>
+              </div>
+              <div class="sheet-tools">
+                <button type="button" class="btn btn-soft btn-sm" id="btn-edit-trip-info">캡션 · 날짜 수정</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btn-add-day">+ 날짜 열 추가</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" id="btn-delete-trip">여행 삭제</button>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="schedule-table">
+                <thead>
+                  <tr>
+                    <th class="col-time-header">시간</th>
+                    ${dayHeadersHtml}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-footer-bar">
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-soft btn-sm" id="btn-add-time-earlier">+ 이른 시간 추가</button>
+                <button type="button" class="btn btn-soft btn-sm" id="btn-add-time-later">+ 다음 시간 추가</button>
+              </div>
+              <span class="trip-caption-hint">단축키: Ctrl+S 저장</span>
+            </div>
+          </section>
+        `;
+
+        bindSheetEvents(trip);
+      }
+
+      function bindSheetEvents(trip) {
+        // Click caption to quick-edit
+        const captionEl = document.getElementById("editable-trip-caption");
+        captionEl.addEventListener("click", () => openTripModal(trip.id));
+
+        document.getElementById("btn-edit-trip-info").addEventListener("click", () => openTripModal(trip.id));
+
+        document.getElementById("btn-delete-trip").addEventListener("click", () => {
+          if (!confirm(`"${trip.caption}" 일정을 삭제할까요?`)) return;
+          state.trips = state.trips.filter((t) => t.id !== trip.id);
+          const remaining = getTripsForYear(state.activeYear);
+          state.activeTripId = remaining.length ? remaining[0].id : null;
+          editingCellKey = null;
+          scheduleSave();
+          renderAll();
+          showToast("여행 일정을 삭제했어요");
+        });
+
+        document.getElementById("btn-add-day").addEventListener("click", () => {
+          commitActiveCellIfAny();
+          const lastDay = trip.days[trip.days.length - 1];
+          let nextIso = "";
+          let nextLabel = `${trip.days.length + 1}일차`;
+          if (lastDay && lastDay.date) {
+            const [y, m, d] = lastDay.date.split("-").map(Number);
+            const dt = new Date(y, m - 1, d + 1);
+            nextIso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+            nextLabel = formatDayHeader(nextIso);
+            trip.endDate = nextIso;
+            trip.caption = buildTripCaption(trip.startDate, trip.endDate, trip.title);
+          }
+          trip.days.push({ id: uid("day"), date: nextIso, label: nextLabel });
+          scheduleSave();
+          renderAll();
+          showToast(`${nextLabel} 열을 추가했어요`);
+        });
+
+        document.getElementById("btn-add-time-earlier").addEventListener("click", () => {
+          commitActiveCellIfAny();
+          const first = trip.times[0] || "07:00";
+          const hour = Math.max(0, parseInt(first.split(":")[0], 10) - 1);
+          const candidate = `${String(hour).padStart(2, "0")}:00`;
+          if (trip.times.includes(candidate)) {
+            const custom = prompt("추가할 시간을 입력하세요 (예: 06:30)", "06:30");
+            if (!custom || !custom.trim()) return;
+            trip.times.unshift(custom.trim());
+          } else {
+            trip.times.unshift(candidate);
+          }
+          scheduleSave();
+          renderScheduleSheet();
+        });
+
+        document.getElementById("btn-add-time-later").addEventListener("click", () => {
+          commitActiveCellIfAny();
+          const last = trip.times[trip.times.length - 1] || "22:00";
+          const hour = Math.min(23, parseInt(last.split(":")[0], 10) + 1);
+          const candidate = `${String(hour).padStart(2, "0")}:00`;
+          if (trip.times.includes(candidate)) {
+            const custom = prompt("추가할 시간을 입력하세요 (예: 23:30)", "23:30");
+            if (!custom || !custom.trim()) return;
+            trip.times.push(custom.trim());
+          } else {
+            trip.times.push(candidate);
+          }
+          scheduleSave();
+          renderScheduleSheet();
+        });
+
+        // Edit day column label
+        sheetContainer.querySelectorAll("[data-edit-day]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const dayId = btn.dataset.editDay;
+            const day = trip.days.find((d) => d.id === dayId);
+            if (!day) return;
+            const next = prompt("날짜 제목을 수정하세요 (예: 12/30 (수요일))", day.label);
+            if (next && next.trim()) {
+              day.label = next.trim();
+              scheduleSave();
+              renderScheduleSheet();
+            }
+          });
+        });
+
+        // Delete day column
+        sheetContainer.querySelectorAll("[data-del-day]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const dayId = btn.dataset.delDay;
+            const day = trip.days.find((d) => d.id === dayId);
+            if (!day) return;
+            if (!confirm(`"${day.label}" 열을 삭제할까요?`)) return;
+            trip.days = trip.days.filter((d) => d.id !== dayId);
+            Object.keys(trip.cells || {}).forEach((k) => {
+              if (k.endsWith(`__${dayId}`)) delete trip.cells[k];
+            });
+            editingCellKey = null;
+            scheduleSave();
+            renderScheduleSheet();
+          });
+        });
+
+        // Delete time row
+        sheetContainer.querySelectorAll("[data-del-time]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const timeStr = btn.dataset.delTime;
+            if (!confirm(`${timeStr} 시간 행을 삭제할까요?`)) return;
+            trip.times = trip.times.filter((t) => t !== timeStr);
+            Object.keys(trip.cells || {}).forEach((k) => {
+              if (k.startsWith(`${timeStr}__`)) delete trip.cells[k];
+            });
+            editingCellKey = null;
+            scheduleSave();
+            renderScheduleSheet();
+          });
+        });
+
+        // Prevent map pill click from opening editor
+        sheetContainer.querySelectorAll(".map-pill").forEach((link) => {
+          link.addEventListener("click", (e) => {
+            e.stopPropagation();
+          });
+        });
+
+        // Open cell editor
+        sheetContainer.querySelectorAll("[data-open-cell]").forEach((div) => {
+          div.addEventListener("click", () => {
+            const key = div.dataset.openCell;
+            commitActiveCellIfAny(false);
+            editingCellKey = key;
+            renderScheduleSheet();
+            const input = document.getElementById("active-slot-text");
+            if (input) {
+              input.focus();
+              input.setSelectionRange(input.value.length, input.value.length);
+            }
+          });
+        });
+
+        // Bind active inline editor controls
+        if (editingCellKey) {
+          const textInput = document.getElementById("active-slot-text");
+          const placeInput = document.getElementById("active-slot-place");
+          const saveBtn = document.getElementById("active-slot-save");
+          const cancelBtn = document.getElementById("active-slot-cancel");
+          const clearBtn = document.getElementById("active-slot-clear");
+
+          const onKeyDown = (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commitActiveCellIfAny(true);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              editingCellKey = null;
+              renderScheduleSheet();
+            }
+          };
+
+          textInput?.addEventListener("keydown", onKeyDown);
+          placeInput?.addEventListener("keydown", onKeyDown);
+
+          saveBtn?.addEventListener("click", () => commitActiveCellIfAny(true));
+          cancelBtn?.addEventListener("click", () => {
+            editingCellKey = null;
+            renderScheduleSheet();
+          });
+          clearBtn?.addEventListener("click", () => {
+            if (trip.cells) delete trip.cells[editingCellKey];
+            editingCellKey = null;
+            scheduleSave();
+            renderScheduleSheet();
+          });
+        }
+      }
+
+      function commitActiveCellIfAny(reRender = true) {
+        if (!editingCellKey) return;
+        const trip = getActiveTrip();
+        const textInput = document.getElementById("active-slot-text");
+        const placeInput = document.getElementById("active-slot-place");
+        if (trip && textInput && placeInput) {
+          const text = textInput.value.trim();
+          const place = placeInput.value.trim();
+          if (!trip.cells) trip.cells = {};
+          if (!text && !place) {
+            delete trip.cells[editingCellKey];
+          } else {
+            trip.cells[editingCellKey] = { text, place };
+            // Also offer automatic presence in places list if new place is entered (non-duplicate)
+            if (place) {
+              if (!Array.isArray(trip.places)) trip.places = [];
+              const exists = trip.places.some((p) => p.name.trim().toLowerCase() === place.toLowerCase());
+              if (!exists) {
+                trip.places.push({
+                  id: uid("place"),
+                  name: place,
+                  category: "관광",
+                  memo: text || "시간표에서 추가됨"
+                });
+              }
+            }
+          }
+          editingCellKey = null;
+          scheduleSave();
+          if (reRender) {
+            renderScheduleSheet();
+            renderPlacesPanel();
+          }
+        } else {
+          editingCellKey = null;
+        }
+      }
+
+      // Auto-commit cell when clicking outside the editing cell
+      document.addEventListener("mousedown", (e) => {
+        if (!editingCellKey) return;
+        const activeTd = sheetContainer.querySelector("td.slot-cell.editing");
+        if (!activeTd || activeTd.contains(e.target)) return;
+
+        // If user clicked a Naver Map link in another cell, save state without tearing down the link before click fires
+        if (e.target.closest(".map-pill")) {
+          commitActiveCellIfAny(false);
+          setTimeout(() => {
+            renderScheduleSheet();
+            renderPlacesPanel();
+          }, 0);
+          return;
+        }
+
+        // If user clicked directly on another timetable cell, seamlessly switch editor to that cell
+        const nextCellDiv = e.target.closest("[data-open-cell]");
+        if (nextCellDiv) {
+          e.preventDefault();
+          const nextKey = nextCellDiv.dataset.openCell;
+          commitActiveCellIfAny(false);
+          editingCellKey = nextKey;
+          renderScheduleSheet();
+          renderPlacesPanel();
+          const input = document.getElementById("active-slot-text");
+          if (input) {
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+          }
+          return;
+        }
+
+        commitActiveCellIfAny(true);
+      });
+
+      function renderPlacesPanel() {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        const places = Array.isArray(trip.places) ? trip.places : [];
+
+        if (places.length === 0) {
+          placesList.innerHTML = `<div class="place-empty">가볼 곳을 위 입력창에 추가하면 네이버 지도 바로가기 카드가 생겨요.</div>`;
+          return;
+        }
+
+        const grid = document.createElement("div");
+        grid.className = "places-grid";
+
+        places.forEach((p) => {
+          const card = document.createElement("div");
+          card.className = "place-item";
+          const url = getNaverMapUrl(p.name);
+          const isRawUrl = /^https?:\/\//i.test((p.name || "").trim());
+          const displayTitle = isRawUrl ? (p.memo || "네이버 지도 링크") : p.name;
+          const displayMemo = isRawUrl ? "" : p.memo;
+
+          card.innerHTML = `
+            <div class="place-item-top">
+              <span class="place-cat" data-cat="${escapeHtml(p.category || "기타")}">${escapeHtml(p.category || "기타")}</span>
+              <button type="button" class="col-del-btn" style="opacity:0.75;" data-del-place="${escapeHtml(p.id)}" title="장소 삭제">×</button>
+            </div>
+            <div class="place-name">${escapeHtml(displayTitle)}</div>
+            ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
+            <div class="place-item-bottom">
+              <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="naver-link-btn">
+                <span class="naver-badge-n">N</span>
+                네이버 지도 열기
+              </a>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+
+        placesList.innerHTML = "";
+        placesList.appendChild(grid);
+
+        placesList.querySelectorAll("[data-del-place]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const pid = btn.dataset.delPlace;
+            trip.places = (trip.places || []).filter((p) => p.id !== pid);
+            scheduleSave();
+            renderPlacesPanel();
+          });
+        });
+      }
+
+      // ================= PLACE FORM =================
+      document.getElementById("place-add-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const trip = getActiveTrip();
+        if (!trip) return;
+        const nameInput = document.getElementById("place-name-input");
+        const catInput = document.getElementById("place-cat-input");
+        const memoInput = document.getElementById("place-memo-input");
+        const name = nameInput.value.trim();
+        if (!name) return;
+
+        if (!Array.isArray(trip.places)) trip.places = [];
+        trip.places.push({
+          id: uid("place"),
+          name,
+          category: catInput.value,
+          memo: memoInput.value.trim()
+        });
+        nameInput.value = "";
+        memoInput.value = "";
+        scheduleSave();
+        renderPlacesPanel();
+        showToast("여행지를 추가했어요");
+      });
+
+      // ================= MODALS =================
+      function openModal(id) {
+        document.getElementById(id).classList.add("open");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove("open");
+      }
+
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+      });
+
+      document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) backdrop.classList.remove("open");
+        });
+      });
+
+      // Populate hour select dropdowns (00:00 ~ 23:00)
+      (function initHourSelects() {
+        const startSel = document.getElementById("trip-start-hour");
+        const endSel = document.getElementById("trip-end-hour");
+        for (let h = 0; h <= 23; h++) {
+          const label = `${String(h).padStart(2, "0")}:00`;
+          startSel.add(new Option(label, String(h)));
+          endSel.add(new Option(label, String(h)));
+        }
+      })();
+
+      // Trip modal (create or edit)
+      const tripYearInput = document.getElementById("trip-year-input");
+      const tripTitleInput = document.getElementById("trip-title-input");
+      const tripStartInput = document.getElementById("trip-start-input");
+      const tripEndInput = document.getElementById("trip-end-input");
+      const tripCaptionPreview = document.getElementById("trip-caption-preview");
+      const tripStartHour = document.getElementById("trip-start-hour");
+      const tripEndHour = document.getElementById("trip-end-hour");
+      const tripHoursRow = document.getElementById("trip-hours-row");
+      let captionManuallyEdited = false;
+
+      function updateCaptionPreviewAuto() {
+        if (captionManuallyEdited) return;
+        tripCaptionPreview.value = buildTripCaption(
+          tripStartInput.value,
+          tripEndInput.value,
+          tripTitleInput.value
+        );
+      }
+
+      tripStartInput.addEventListener("change", () => {
+        if (tripStartInput.value) {
+          tripYearInput.value = tripStartInput.value.slice(0, 4);
+          if (!tripEndInput.value || tripEndInput.value < tripStartInput.value) {
+            tripEndInput.value = tripStartInput.value;
+          }
+        }
+        updateCaptionPreviewAuto();
+      });
+
+      tripEndInput.addEventListener("change", updateCaptionPreviewAuto);
+      tripTitleInput.addEventListener("input", updateCaptionPreviewAuto);
+      tripCaptionPreview.addEventListener("input", () => {
+        captionManuallyEdited = true;
+      });
+
+      function openTripModal(tripId = null) {
+        commitActiveCellIfAny(false);
+        editingTripId = tripId;
+        captionManuallyEdited = false;
+
+        if (tripId) {
+          const trip = state.trips.find((t) => t.id === tripId);
+          if (!trip) return;
+          document.getElementById("trip-modal-title").textContent = "여행 캡션 · 날짜 수정";
+          document.getElementById("trip-modal-submit").textContent = "수정 저장";
+          tripYearInput.value = trip.year;
+          tripTitleInput.value = trip.title || "";
+          tripStartInput.value = trip.startDate || "";
+          tripEndInput.value = trip.endDate || "";
+          tripCaptionPreview.value = trip.caption || "";
+          tripHoursRow.style.display = "none";
+        } else {
+          document.getElementById("trip-modal-title").textContent = "새 여행 일정 추가";
+          document.getElementById("trip-modal-submit").textContent = "추가하고 저장";
+          const yr = Number(state.activeYear) || new Date().getFullYear();
+          const today = new Date();
+          const mm = String(today.getMonth() + 1).padStart(2, "0");
+          const dd = String(today.getDate()).padStart(2, "0");
+          const defaultStart = `${yr}-${mm}-${dd}`;
+          const nextDay = new Date(yr, today.getMonth(), today.getDate() + 1);
+          const defaultEnd = `${nextDay.getFullYear()}-${String(nextDay.getMonth() + 1).padStart(2, "0")}-${String(nextDay.getDate()).padStart(2, "0")}`;
+
+          tripYearInput.value = yr;
+          tripTitleInput.value = "";
+          tripStartInput.value = defaultStart;
+          tripEndInput.value = defaultEnd;
+          tripStartHour.value = "7";
+          tripEndHour.value = "22";
+          tripHoursRow.style.display = "grid";
+          updateCaptionPreviewAuto();
+        }
+        openModal("trip-modal");
+        tripTitleInput.focus();
+      }
+
+      document.getElementById("trip-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const year = Number(tripYearInput.value) || new Date().getFullYear();
+        const title = tripTitleInput.value.trim();
+        const startDate = tripStartInput.value;
+        const endDate = tripEndInput.value || startDate;
+
+        if (endDate < startDate) {
+          showToast("종료 날짜는 시작 날짜보다 같거나 늦어야 해요");
+          return;
+        }
+
+        const caption = tripCaptionPreview.value.trim() || buildTripCaption(startDate, endDate, title);
+        if (!state.years.includes(year)) {
+          state.years.push(year);
+        }
+
+        if (editingTripId) {
+          const trip = state.trips.find((t) => t.id === editingTripId);
+          if (trip) {
+            const datesChanged = trip.startDate !== startDate || trip.endDate !== endDate;
+            trip.year = year;
+            trip.title = title;
+            trip.startDate = startDate;
+            trip.endDate = endDate;
+            trip.caption = caption;
+
+            if (datesChanged) {
+              const newDays = generateDaysBetween(startDate, endDate);
+              // Map existing cells by day index so edits are preserved when shifting dates
+              const newCells = {};
+              const oldCells = trip.cells || {};
+              newDays.forEach((nd, idx) => {
+                const oldDay = trip.days[idx];
+                if (!oldDay) return;
+                trip.times.forEach((tm) => {
+                  const oldKey = `${tm}__${oldDay.id}`;
+                  if (oldCells[oldKey]) {
+                    newCells[`${tm}__${nd.id}`] = oldCells[oldKey];
+                  }
+                });
+              });
+              trip.days = newDays;
+              trip.cells = newCells;
+            }
+            state.activeYear = year;
+            state.activeTripId = trip.id;
+          }
+          showToast("여행 정보를 수정했어요");
+        } else {
+          const sh = Number(tripStartHour.value);
+          const eh = Math.max(sh, Number(tripEndHour.value));
+          const newTrip = {
+            id: uid("trip"),
+            year,
+            startDate,
+            endDate,
+            title,
+            caption,
+            days: generateDaysBetween(startDate, endDate),
+            times: generateHours(sh, eh),
+            cells: {},
+            places: []
+          };
+          state.trips.push(newTrip);
+          state.activeYear = year;
+          state.activeTripId = newTrip.id;
+          showToast("새 여행 일정을 추가했어요");
+        }
+
+        closeModal("trip-modal");
+        scheduleSave();
+        renderAll();
+      });
+
+      // Year modal
+      function openYearModal() {
+        const maxYr = state.years.length ? Math.max(...state.years) : new Date().getFullYear();
+        document.getElementById("new-year-input").value = maxYr + 1;
+        openModal("year-modal");
+        document.getElementById("new-year-input").focus();
+      }
+
+      document.getElementById("year-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const yr = Number(document.getElementById("new-year-input").value);
+        if (!yr || yr < 2000 || yr > 2100) return;
+        if (!state.years.includes(yr)) {
+          state.years.push(yr);
+        }
+        state.activeYear = yr;
+        const list = getTripsForYear(yr);
+        state.activeTripId = list.length ? list[0].id : null;
+        closeModal("year-modal");
+        scheduleSave();
+        renderAll();
+        showToast(`${yr}년 캡션을 추가했어요`);
+      });
+
+      // ================= SYNC MODAL =================
+      const editorNameInput = document.getElementById("editor-name-input");
+      const firebaseUrlInput = document.getElementById("firebase-url-input");
+      const btnDisconnectFirebase = document.getElementById("btn-disconnect-firebase");
+      const shareCodeBox = document.getElementById("share-code-box");
+
+      document.getElementById("btn-open-sync").addEventListener("click", () => {
+        editorNameInput.value = settings.editorName || "";
+        firebaseUrlInput.value = settings.firebaseUrl || "";
+        btnDisconnectFirebase.style.display = settings.firebaseUrl ? "inline-flex" : "none";
+        shareCodeBox.value = "";
+        openModal("sync-modal");
+      });
+
+      editorNameInput.addEventListener("change", () => {
+        settings.editorName = editorNameInput.value.trim();
+        saveSettings();
+        showToast("이름 표시를 저장했어요");
+      });
+
+      document.getElementById("btn-connect-firebase").addEventListener("click", async () => {
+        const url = normalizeFirebaseUrl(firebaseUrlInput.value);
+        if (!url) {
+          showToast("Firebase Realtime Database URL을 입력해 주세요");
+          return;
+        }
+        settings.firebaseUrl = url;
+        settings.editorName = editorNameInput.value.trim();
+        saveSettings();
+        btnDisconnectFirebase.style.display = "inline-flex";
+
+        // Try reading remote first; if empty, push local
+        try {
+          const res = await fetch(`${url}/couple_travel_planner.json`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const remote = await res.json();
+          if (remote && Array.isArray(remote.trips) && remote.trips.length > 0) {
+            if (confirm("클라우드에 이미 저장된 여행 일정이 있어요. 클라우드 일정을 불러올까요?\n(취소를 누르면 현재 화면 일정으로 클라우드를 덮어씁니다)")) {
+              state = remote;
+              persistLocal(false);
+              renderAll();
+            } else {
+              await pushToCloud(false);
+            }
+          } else {
+            await pushToCloud(false);
+          }
+          startCloudPolling();
+          updateSyncStatusUI();
+          showToast("실시간 커플 공유가 연결되었어요!");
+        } catch (err) {
+          console.error(err);
+          showToast("연결에 실패했어요. DB 주소와 읽기/쓰기 권한을 확인해 주세요.");
+        }
+      });
+
+      btnDisconnectFirebase.addEventListener("click", () => {
+        settings.firebaseUrl = "";
+        saveSettings();
+        stopCloudPolling();
+        firebaseUrlInput.value = "";
+        btnDisconnectFirebase.style.display = "none";
+        updateSyncStatusUI();
+        showToast("실시간 공유 연결을 해제했어요");
+      });
+
+      document.getElementById("btn-copy-sync-link").addEventListener("click", async () => {
+        const url = normalizeFirebaseUrl(firebaseUrlInput.value || settings.firebaseUrl);
+        if (!url) {
+          showToast("먼저 Firebase DB 주소를 입력해 주세요");
+          return;
+        }
+        const base = window.location.href.split("?")[0].split("#")[0];
+        const link = `${base}?sync=${btoa(encodeURIComponent(url))}`;
+        try {
+          await navigator.clipboard.writeText(link);
+          showToast("동기화 링크를 복사했어요! 상대방에게 보내주세요.");
+        } catch {
+          prompt("아래 링크를 복사해서 상대방에게 보내세요:", link);
+        }
+      });
+
+      document.getElementById("btn-copy-share-code").addEventListener("click", async () => {
+        commitActiveCellIfAny(true);
+        const code = encodeShareData(state);
+        shareCodeBox.value = code;
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast("일정 공유 코드를 복사했어요! 카톡에 붙여넣어 보내세요.");
+        } catch {
+          shareCodeBox.select();
+          showToast("위 코드를 복사해서 보내세요");
+        }
+      });
+
+      document.getElementById("btn-import-share-code").addEventListener("click", () => {
+        const raw = shareCodeBox.value.trim();
+        if (!raw) {
+          showToast("상대방에게 받은 공유 코드를 붙여넣어 주세요");
+          return;
+        }
+        try {
+          const imported = decodeShareData(raw);
+          if (!confirm("붙여넣은 일정으로 현재 일정을 업데이트할까요?")) return;
+          state = imported;
+          scheduleSave(true);
+          renderAll();
+          closeModal("sync-modal");
+          showToast("공유받은 일정을 불러왔어요!");
+        } catch {
+          showToast("공유 코드 형식이 올바르지 않아요");
+        }
+      });
+
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        commitActiveCellIfAny(true);
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const today = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `couple-travel-schedule-${today}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("JSON 파일을 저장했어요");
+      });
+
+      document.getElementById("import-json-input").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.trips)) throw new Error("invalid");
+            if (!confirm("선택한 파일의 여행 일정으로 불러올까요?")) return;
+            state = parsed;
+            scheduleSave(true);
+            renderAll();
+            closeModal("sync-modal");
+            showToast("파일에서 일정을 불러왔어요");
+          } catch {
+            showToast("올바른 일정 JSON 파일이 아니에요");
+          }
+          e.target.value = "";
+        };
+        reader.readAsText(file);
+      });
+
+      // ================= TOPBAR ACTIONS & SHORTCUTS =================
+      document.getElementById("btn-save-now").addEventListener("click", () => {
+        commitActiveCellIfAny(true);
+        persistLocal(true);
+        if (settings.firebaseUrl) {
+          pushToCloud(true);
+        } else {
+          showToast("저장되었어요");
+        }
+      });
+
+      btnPullNow.addEventListener("click", () => {
+        commitActiveCellIfAny(true);
+        pullFromCloud(false);
+      });
+
+      document.getElementById("btn-lock").addEventListener("click", () => {
+        commitActiveCellIfAny(false);
+        isUnlocked = false;
+        stopCloudPolling();
+        pinInput.value = "";
+        lockError.textContent = "";
+        appShell.classList.remove("visible");
+        lockScreen.classList.remove("unlocked");
+        setTimeout(() => pinInput.focus(), 120);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && isUnlocked) {
+          e.preventDefault();
+          commitActiveCellIfAny(true);
+          persistLocal(true);
+          if (settings.firebaseUrl) {
+            pushToCloud(true);
+          } else {
+            showToast("저장되었어요");
+          }
+        }
+      });
+
+      // ================= LOCK SCREEN LOGIC =================
+      let pinVisible = false;
+      pinToggle.addEventListener("click", () => {
+        pinVisible = !pinVisible;
+        pinInput.type = pinVisible ? "text" : "password";
+        pinInput.focus();
+      });
+
+      document.querySelectorAll(".key-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.key;
+          lockError.textContent = "";
+          if (key === "clear") {
+            pinInput.value = "";
+          } else if (key === "back") {
+            pinInput.value = pinInput.value.slice(0, -1);
+          } else if (pinInput.value.length < 8) {
+            pinInput.value += key;
+          }
+          pinInput.focus();
+        });
+      });
+
+      lockForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const entered = pinInput.value.trim();
+        if (entered === PASSCODE) {
+          isUnlocked = true;
+          lockError.textContent = "";
+          lockScreen.classList.add("unlocked");
+          appShell.classList.add("visible");
+          renderAll();
+          startCloudPolling();
+        } else {
+          lockError.textContent = "비밀번호가 일치하지 않아요. 다시 입력해 주세요.";
+          lockCard.classList.remove("shake");
+          void lockCard.offsetWidth;
+          lockCard.classList.add("shake");
+          pinInput.value = "";
+          pinInput.focus();
+        }
+      });
+
+      // Focus password input on load
+      window.addEventListener("load", () => {
+        pinInput.focus();
+      });
+    })();
+  </script>
+</body>
+</html>
