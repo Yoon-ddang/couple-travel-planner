@@ -469,12 +469,20 @@ test("Round 5/6: strips citations, '대표메뉴:' prefix, and trims searched de
     "갈추어탕 · 통추어탕"
   );
   assert.equal(
+    core.formatPlaceDescription("대표메뉴는 숙주탕수육 · 짬뽕"),
+    "숙주탕수육 · 짬뽕"
+  );
+  assert.equal(
+    core.formatPlaceDescription("원주 맛집 · 대표메뉴: 막국수"),
+    "원주 맛집 · 막국수"
+  );
+  assert.equal(
     core.formatPlaceDescription("뮤지엄산(영어: Museum SAN)은 원주시에 있는 전원형 미술관이다.[1]\n안도 타다오가 설계했다."),
     "뮤지엄산은 원주시에 있는 전원형 미술관이다."
   );
   assert.equal(
     core.formatPlaceDescription("매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서 깔끔하게 말줄임표로 잘라야 합니다."),
-    "매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서 깔…"
+    "매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서…"
   );
 });
 
