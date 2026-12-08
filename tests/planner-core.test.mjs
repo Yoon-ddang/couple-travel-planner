@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -185,4 +184,29 @@ test("Req 6: distinguishes click from horizontal drag using threshold and comput
     isDragging: true,
     nextScrollLeft: 0
   });
+});
+
+// ===== Review Regression: URL stop with memo resolves displayName for direction links =====
+test("Req 1 regression: uses registered memo displayName for direction URL when stop is a naver.me link", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    days: [{ id: "d1", label: "12/30 (수요일)" }],
+    times: ["10:00", "12:00"],
+    cells: {
+      "10:00__d1": { text: "이동", place: "https://naver.me/example1" },
+      "12:00__d1": { text: "관람", place: "뮤지엄산" }
+    },
+    places: [
+      { id: "p1", name: "https://naver.me/example1", category: "맛집", memo: "동화가든" },
+      { id: "p2", name: "뮤지엄산", category: "관광", memo: "" }
+    ]
+  };
+
+  const routes = core.buildTripRoutes(trip);
+  assert.equal(routes[0].stops[0].displayName, "동화가든");
+  assert.equal(routes[0].stops[0].mapUrl, "https://naver.me/example1");
+  assert.equal(
+    routes[0].stops[0].nextDirectionUrl,
+    "https://m.map.naver.com/route.nhn?menu=route&sname=%EB%8F%99%ED%99%94%EA%B0%80%EB%93%A0&ename=%EB%AE%A4%EC%A7%80%EC%97%84%EC%82%B0&pathType=0&showMap=true"
+  );
 });
