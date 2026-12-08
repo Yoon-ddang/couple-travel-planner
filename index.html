@@ -1307,12 +1307,17 @@
       display: inline-block;
       width: auto;
       height: 24px;
+      overflow: hidden;
       white-space: nowrap;
       padding: 0 22px 0 10px;
       line-height: 22px;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235e5a6e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
       background-position: right 8px center;
+    }
+
+    .place-cat-select::picker-icon {
+      display: none;
     }
 
     .place-cat-select:hover {
@@ -1346,74 +1351,44 @@
       font-weight: 500;
     }
 
-    .place-name {
+    .place-name-link {
+      display: inline-block;
+      align-self: flex-start;
       font-size: 14.5px;
       font-weight: 600;
       color: var(--ink);
-      line-height: 1.3;
+      line-height: 1.35;
+      text-decoration: none;
+      transition: color 0.14s ease;
+    }
+
+    .place-name-link:hover {
+      color: var(--blush-deep);
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
 
     .place-desc {
-      font-size: 12px;
-      color: var(--ink-secondary);
-      background: var(--bg-canvas);
-      border-left: 2.5px solid var(--line-strong);
-      padding: 4px 8px;
-      border-radius: 6px;
-      line-height: 1.45;
+      font-size: 11.5px;
+      font-weight: 400;
+      color: #938ea3;
+      background: rgba(250, 248, 252, 0.72);
+      border-left: 2px solid var(--line);
+      padding: 2px 7px;
+      border-radius: 5px;
+      line-height: 1.4;
       word-break: keep-all;
     }
 
-    .place-desc[data-cat="맛집"] { border-left-color: var(--blush-accent); }
-    .place-desc[data-cat="카페"] { border-left-color: var(--butter-accent); }
-    .place-desc[data-cat="숙소"] { border-left-color: var(--sky-accent); }
-    .place-desc[data-cat="관광"] { border-left-color: var(--mint-accent); }
-    .place-desc[data-cat="마트"] { border-left-color: var(--peach-accent); }
+    .place-desc[data-cat="맛집"] { border-left-color: var(--blush-mid); }
+    .place-desc[data-cat="카페"] { border-left-color: #f2dc9b; }
+    .place-desc[data-cat="숙소"] { border-left-color: var(--sky-mid); }
+    .place-desc[data-cat="관광"] { border-left-color: var(--mint-mid); }
+    .place-desc[data-cat="마트"] { border-left-color: var(--peach-mid); }
 
     .place-memo {
       font-size: 12px;
-      color: var(--muted);
-    }
-
-    .place-item-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: auto;
-      padding-top: 4px;
-    }
-
-    .naver-link-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
-      border-radius: var(--radius-pill);
-      background: var(--mint-bg);
-      border: 1px solid var(--mint-mid);
-      color: var(--mint-accent);
-      font-size: 12px;
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .naver-link-btn:hover {
-      background: #d5f2e4;
-      border-color: var(--mint-accent);
-    }
-
-    .naver-badge-n {
-      display: inline-grid;
-      place-items: center;
-      width: 15px;
-      height: 15px;
-      border-radius: 4px;
-      background: #03c75a;
-      color: #ffffff;
-      font-size: 10px;
-      font-weight: 800;
-      line-height: 1;
+      color: var(--ink-secondary);
     }
 
     .place-empty {
@@ -1782,7 +1757,7 @@
           <h2 class="section-title">
             <span>가볼 곳 · 네이버 지도</span>
           </h2>
-          <p class="section-sub">장소 이름이나 네이버 지도 링크를 추가하면 클릭 한 번으로 네이버 지도가 열려요</p>
+          <p class="section-sub">장소 이름을 누르면 네이버 지도가 바로 열려요</p>
         </div>
       </div>
 
@@ -2282,13 +2257,14 @@
         return Math.max(60, Math.round((roadKm / 55) * 3600));
       }
 
-      function formatPlaceDescription(rawText, maxLen = 58) {
+      function formatPlaceDescription(rawText, maxLen = 34) {
         const cleaned = String(rawText || "")
           .replace(/\[\d+\]/g, "")
           .replace(/\((?:영어|한자|일본어|중국어|프랑스어|독일어|문화어)\s*:[^)]*\)/g, "")
           .replace(/\r?\n+/g, " ")
           .replace(/\s+/g, " ")
-          .trim();
+          .trim()
+          .replace(/^대표\s*메뉴\s*[:·-]?\s*/, "");
         if (!cleaned) return "";
         const firstSentenceMatch = cleaned.match(/^.+?[.!?](?=\s|$)/);
         const sentence = firstSentenceMatch ? firstSentenceMatch[0].trim() : cleaned;
@@ -2305,23 +2281,22 @@
 
       const CATEGORY_DESCRIPTION_RULES = {
         맛집(name, hint) {
-          if (hint) return `대표메뉴: ${hint}`;
-          const matchedFood = FOOD_KEYWORDS.find((kw) => name.includes(kw));
-          return matchedFood ? `대표메뉴: ${matchedFood}` : "";
+          if (hint) return hint;
+          return FOOD_KEYWORDS.find((kw) => name.includes(kw)) || "";
         },
         관광(name, hint) {
-          if (hint) return `${hint} 관광 명소`;
-          if (name.includes("미술관") || name.includes("뮤지엄")) return "전시·건축 관람 미술관";
-          if (name.includes("해변") || name.includes("해수욕장")) return "바다 산책 해변 명소";
-          if (name.includes("공원") || name.includes("수목원")) return "자연 산책 힐링 공원";
+          if (hint) return `${hint} 명소`;
+          if (name.includes("미술관") || name.includes("뮤지엄")) return "전시·건축 미술관";
+          if (name.includes("해변") || name.includes("해수욕장")) return "바다 해변 명소";
+          if (name.includes("공원") || name.includes("수목원")) return "자연 힐링 공원";
           return "";
         },
         마트(name) {
-          if (name.includes("하나로마트")) return "지역 농협 마트 · 장보기";
+          if (name.includes("하나로마트")) return "지역 농협 마트";
           if (name.includes("이마트") || name.includes("롯데마트") || name.includes("홈플러스")) {
-            return "여행 장보기 대형마트";
+            return "대형마트";
           }
-          return "여행 장보기 마트";
+          return "장보기 마트";
         },
         카페(_name, hint) {
           return hint ? `${hint} 카페` : "";
@@ -2532,8 +2507,8 @@
                 "11:00__d2": { text: "체크아웃", place: "" }
               },
               places: [
-                { id: "p1", name: "소래포구", category: "기타", memo: "출발지", isManualMemo: true, description: "인천 대표 수산물 어시장 · 포구", lat: 37.4009748, lng: 126.7335469, resolvedName: "소래포구" },
-                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람", isManualMemo: true, description: "안도 타다오 설계 전원형 미술관 · 명상관·빛의 공간", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
+                { id: "p1", name: "소래포구", category: "기타", memo: "출발지", isManualMemo: true, description: "인천 수산물 어시장 · 포구", lat: 37.4009748, lng: 126.7335469, resolvedName: "소래포구" },
+                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람", isManualMemo: true, description: "안도 타다오 설계 전원형 미술관", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
               ]
             }
           ]
@@ -3905,7 +3880,7 @@
             const url = Core.getNaverMapUrl(p.name);
             const isRawUrl = Core.isHttpUrl(p.name);
             const displayTitle = Core.getPlaceDisplayName(p.name, visibleMemo);
-            const displayDesc = String(p.description || "").trim();
+            const displayDesc = Core.formatPlaceDescription(p.description || "");
             const displayMemo = isRawUrl ? "" : visibleMemo;
 
             card.innerHTML = `
@@ -3924,15 +3899,15 @@
                   <button type="button" class="col-del-btn" style="opacity:0.75;" data-del-place="${escapeHtml(p.id)}" title="장소 삭제">×</button>
                 </div>
               </div>
-              <div class="place-name">${escapeHtml(displayTitle)}</div>
+              <a
+                href="${escapeHtml(url)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="place-name-link"
+                title="네이버 지도에서 '${escapeHtml(displayTitle)}' 열기"
+              >${escapeHtml(displayTitle)}</a>
               ${displayDesc ? `<div class="place-desc" data-cat="${escapeHtml(currentCat)}">${escapeHtml(displayDesc)}</div>` : ""}
               ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
-              <div class="place-item-bottom">
-                <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="naver-link-btn">
-                  <span class="naver-badge-n">N</span>
-                  네이버 지도 열기
-                </a>
-              </div>
             `;
             grid.appendChild(card);
           });

@@ -455,30 +455,38 @@ test("Round 4 Req 1: formats Korean travel durations cleanly and extracts only r
   assert.equal(core.estimateFallbackDriveSeconds(legs[0].from, legs[0].from), 60);
 });
 
-// ===== Round 5 Slice 1: Format searched place descriptions cleanly =====
-test("Round 5 Slice 1: cleans citations/newlines and trims searched description to a concise single line", () => {
+// ===== Round 5 Slice 1 & Round 6 Reqs 2-3: Format searched place descriptions concisely without '대표메뉴' =====
+test("Round 5/6: strips citations, '대표메뉴:' prefix, and trims searched description to concise default length (34)", () => {
   const core = loadPlannerCore();
 
   assert.equal(core.formatPlaceDescription(""), "");
+  assert.equal(
+    core.formatPlaceDescription("대표메뉴: 메밀막국수 · 수육"),
+    "메밀막국수 · 수육"
+  );
+  assert.equal(
+    core.formatPlaceDescription("대표 메뉴 : 갈추어탕 · 통추어탕"),
+    "갈추어탕 · 통추어탕"
+  );
   assert.equal(
     core.formatPlaceDescription("뮤지엄산(영어: Museum SAN)은 원주시에 있는 전원형 미술관이다.[1]\n안도 타다오가 설계했다."),
     "뮤지엄산은 원주시에 있는 전원형 미술관이다."
   );
   assert.equal(
-    core.formatPlaceDescription("매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서 깔끔하게 말줄임표로 잘라야 합니다.", 25),
-    "매우 긴 설명 문장이 들어오면 지정된 최대…"
+    core.formatPlaceDescription("매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서 깔끔하게 말줄임표로 잘라야 합니다."),
+    "매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서 깔…"
   );
 });
 
-// ===== Round 5 Slice 2: Infer brief description from place name/category when wiki unavailable =====
-test("Round 5 Slice 2: infers signature menu or concise venue type from parenthesized hints and keywords", () => {
+// ===== Round 5 Slice 2 & Round 6 Req 3: Infer concise description without '대표메뉴' prefix =====
+test("Round 5/6: infers pure menu name for restaurants and concise venue type for others", () => {
   const core = loadPlannerCore();
 
-  assert.equal(core.inferPlaceDescription("여지원 (숙주탕수육)", "맛집"), "대표메뉴: 숙주탕수육");
-  assert.equal(core.inferPlaceDescription("섬강막국수", "맛집"), "대표메뉴: 막국수");
-  assert.equal(core.inferPlaceDescription("다온추어탕", "맛집"), "대표메뉴: 추어탕");
-  assert.equal(core.inferPlaceDescription("소금산그랜드밸리 (출렁다리)", "관광"), "출렁다리 관광 명소");
-  assert.equal(core.inferPlaceDescription("이마트 원주점", "마트"), "여행 장보기 대형마트");
+  assert.equal(core.inferPlaceDescription("여지원 (숙주탕수육)", "맛집"), "숙주탕수육");
+  assert.equal(core.inferPlaceDescription("섬강막국수", "맛집"), "막국수");
+  assert.equal(core.inferPlaceDescription("다온추어탕", "맛집"), "추어탕");
+  assert.equal(core.inferPlaceDescription("소금산그랜드밸리 (출렁다리)", "관광"), "출렁다리 명소");
+  assert.equal(core.inferPlaceDescription("이마트 원주점", "마트"), "대형마트");
   assert.equal(core.inferPlaceDescription("본가 (원주점)", "맛집"), "");
   assert.equal(core.inferPlaceDescription("에코메트로3차더타워", "기타"), "");
 });
@@ -494,10 +502,10 @@ test("Round 5 Slice 3: saves and edits place description without affecting manua
   };
 
   assert.equal(
-    core.applyPlaceDescription(trip, "p1", "대표메뉴: 메밀막국수(물/비빔) · 수육"),
+    core.applyPlaceDescription(trip, "p1", "대표메뉴: 메밀막국수 · 수육"),
     true
   );
-  assert.equal(trip.places[0].description, "대표메뉴: 메밀막국수(물/비빔) · 수육");
+  assert.equal(trip.places[0].description, "메밀막국수 · 수육");
   assert.equal(trip.places[0].memo, "점심 후보");
   assert.equal(trip.places[0].isManualMemo, true);
 
@@ -506,11 +514,11 @@ test("Round 5 Slice 3: saves and edits place description without affecting manua
       name: "섬강막국수",
       category: "맛집",
       memo: "점심 후보",
-      description: "대표메뉴: 비빔막국수 · 수육"
+      description: "비빔막국수 · 수육"
     }),
     true
   );
-  assert.equal(trip.places[0].description, "대표메뉴: 비빔막국수 · 수육");
+  assert.equal(trip.places[0].description, "비빔막국수 · 수육");
   assert.equal(trip.places[0].memo, "점심 후보");
 
   assert.equal(core.applyPlaceDescription(trip, "missing", "설명"), false);
