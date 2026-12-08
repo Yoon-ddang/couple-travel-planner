@@ -35,6 +35,10 @@
       --butter-bg: #fef7e3;
       --butter-accent: #b3821c;
 
+      --peach-bg: #fff0e6;
+      --peach-mid: #f7d3ba;
+      --peach-accent: #c96428;
+
       --lavender-bg: #f1ecfb;
       --lavender-accent: #7a5ec7;
 
@@ -820,6 +824,7 @@
     .map-pill[data-cat="카페"] { background: var(--butter-bg); border-color: #f2dc9b; color: var(--butter-accent); }
     .map-pill[data-cat="숙소"] { background: var(--sky-bg); border-color: var(--sky-mid); color: var(--sky-accent); }
     .map-pill[data-cat="관광"] { background: var(--mint-bg); border-color: var(--mint-mid); color: var(--mint-accent); }
+    .map-pill[data-cat="마트"] { background: var(--peach-bg); border-color: var(--peach-mid); color: var(--peach-accent); }
     .map-pill[data-cat="기타"] { background: var(--lavender-bg); border-color: #d9ccf5; color: var(--lavender-accent); }
 
     .map-pill:hover {
@@ -1071,6 +1076,20 @@
       user-select: none;
     }
 
+    .route-leg-duration {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--lavender-bg);
+      color: var(--lavender-accent);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
     .route-pin-btn {
       font-size: 11px;
       font-weight: 600;
@@ -1284,10 +1303,13 @@
       cursor: pointer;
       appearance: none;
       -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
       width: auto;
+      height: 24px;
       white-space: nowrap;
-      padding: 3px 22px 3px 10px;
-      line-height: 1.4;
+      padding: 0 22px 0 10px;
+      line-height: 22px;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235e5a6e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
       background-position: right 8px center;
@@ -1297,10 +1319,32 @@
       border-color: var(--line-strong);
     }
 
-    .place-cat[data-cat="맛집"], .place-cat-select[data-cat="맛집"] { background: var(--blush-bg); color: var(--blush-deep); }
-    .place-cat[data-cat="카페"], .place-cat-select[data-cat="카페"] { background: var(--butter-bg); color: var(--butter-accent); }
-    .place-cat[data-cat="숙소"], .place-cat-select[data-cat="숙소"] { background: var(--sky-bg); color: var(--sky-accent); }
-    .place-cat[data-cat="관광"], .place-cat-select[data-cat="관광"] { background: var(--mint-bg); color: var(--mint-accent); }
+    .place-cat[data-cat="맛집"], .place-cat-select[data-cat="맛집"] { background-color: var(--blush-bg); color: var(--blush-deep); }
+    .place-cat[data-cat="카페"], .place-cat-select[data-cat="카페"] { background-color: var(--butter-bg); color: var(--butter-accent); }
+    .place-cat[data-cat="숙소"], .place-cat-select[data-cat="숙소"] { background-color: var(--sky-bg); color: var(--sky-accent); }
+    .place-cat[data-cat="관광"], .place-cat-select[data-cat="관광"] { background-color: var(--mint-bg); color: var(--mint-accent); }
+    .place-cat[data-cat="마트"], .place-cat-select[data-cat="마트"] { background-color: var(--peach-bg); color: var(--peach-accent); }
+
+    .place-group-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .place-group-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .place-group-count {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
 
     .place-name {
       font-size: 14.5px;
@@ -1738,6 +1782,7 @@
           <option value="맛집">맛집</option>
           <option value="카페">카페</option>
           <option value="숙소">숙소</option>
+          <option value="마트">마트</option>
           <option value="기타">기타</option>
         </select>
         <input
@@ -1925,7 +1970,7 @@
 
   <script id="planner-core">
     (() => {
-      const CATEGORIES = ["관광", "맛집", "카페", "숙소", "기타"];
+      const CATEGORIES = ["관광", "맛집", "카페", "숙소", "마트", "기타"];
       const DEFAULT_CATEGORY = "기타";
       const LEGACY_AUTO_MEMO = "시간표에서 추가됨";
       const BASE62_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -2149,6 +2194,61 @@
         return copiedFromTimetable ? "" : memo;
       }
 
+      function groupPlacesByCategory(places) {
+        if (!Array.isArray(places) || places.length === 0) return [];
+        const buckets = new Map(CATEGORIES.map((cat) => [cat, []]));
+        places.forEach((p) => {
+          const cat = CATEGORIES.includes(p && p.category) ? p.category : DEFAULT_CATEGORY;
+          buckets.get(cat).push(p);
+        });
+        return CATEGORIES
+          .filter((cat) => buckets.get(cat).length > 0)
+          .map((cat) => ({ category: cat, places: buckets.get(cat) }));
+      }
+
+      function formatDurationKo(seconds) {
+        const sec = parseCoord(seconds);
+        if (sec === null || sec <= 0) return "";
+        const totalMin = Math.max(1, Math.round(sec / 60));
+        const hrs = Math.floor(totalMin / 60);
+        const mins = totalMin % 60;
+        if (hrs === 0) return `약 ${mins}분`;
+        if (mins === 0) return `약 ${hrs}시간`;
+        return `약 ${hrs}시간 ${mins}분`;
+      }
+
+      function getRouteLegPairs(stops) {
+        if (!Array.isArray(stops) || stops.length < 2) return [];
+        const legs = [];
+        for (let i = 0; i < stops.length - 1; i++) {
+          const from = stops[i];
+          const to = stops[i + 1];
+          const fLat = from ? parseCoord(from.lat) : null;
+          const fLng = from ? parseCoord(from.lng) : null;
+          const tLat = to ? parseCoord(to.lat) : null;
+          const tLng = to ? parseCoord(to.lng) : null;
+          if (fLat === null || fLng === null || tLat === null || tLng === null) continue;
+          legs.push({
+            index: i,
+            key: `${fLng},${fLat};${tLng},${tLat}`,
+            from: { lat: fLat, lng: fLng },
+            to: { lat: tLat, lng: tLng }
+          });
+        }
+        return legs;
+      }
+
+      function estimateFallbackDriveSeconds(from, to) {
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const dLat = toRad(to.lat - from.lat);
+        const dLng = toRad(to.lng - from.lng);
+        const a = Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
+        const straightKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const roadKm = straightKm * 1.3;
+        return Math.max(60, Math.round((roadKm / 55) * 3600));
+      }
+
       function computeDragScroll(startX, currentX, startScrollLeft, threshold = 6) {
         const delta = currentX - startX;
         if (Math.abs(delta) < threshold) {
@@ -2263,6 +2363,10 @@
         updatePlaceCategory,
         updatePlace,
         getVisiblePlaceMemo,
+        groupPlacesByCategory,
+        formatDurationKo,
+        getRouteLegPairs,
+        estimateFallbackDriveSeconds,
         computeDragScroll,
         pickFirstResolvedPlace,
         applyResolvedPlaceToTrip,
@@ -2355,6 +2459,8 @@
       let editingPlaceId = null;
       const pinModalState = { placeName: "" };
       const attemptedGeocodeKeys = new Set();
+      const legDurationCache = new Map();
+      const pendingLegKeys = new Set();
       let isResolvingPlaces = false;
 
       // ================= DOM REFS =================
@@ -2693,10 +2799,12 @@
 
       // ================= RENDERING =================
       function renderTripContent() {
+        const trip = getActiveTrip();
         renderScheduleSheet();
         renderRouteSection();
         renderPlacesPanel();
-        autoResolveTripPlaces(getActiveTrip());
+        autoResolveTripPlaces(trip);
+        loadMissingLegDurations(trip);
       }
 
       function renderAll() {
@@ -3355,7 +3463,57 @@
         if (updatedAny) {
           scheduleSave();
           renderRouteSection();
+          loadMissingLegDurations(trip);
         }
+      }
+
+      function updateLegDurationDom(legKey, text) {
+        routeSection.querySelectorAll("[data-leg-key]").forEach((el) => {
+          if (el.dataset.legKey === legKey) {
+            el.textContent = text ? `${text} →` : "→";
+          }
+        });
+      }
+
+      async function fetchLegDurationSeconds(leg) {
+        try {
+          const res = await fetch(
+            `https://router.project-osrm.org/route/v1/driving/${leg.key}?overview=false`
+          );
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const sec = data && data.routes && data.routes[0] && data.routes[0].duration;
+          if (Core.parseCoord(sec) !== null && Number(sec) > 0) return Number(sec);
+        } catch {}
+        return Core.estimateFallbackDriveSeconds(leg.from, leg.to);
+      }
+
+      async function loadMissingLegDurations(trip) {
+        if (!trip) return;
+        const routes = Core.buildTripRoutes(trip);
+        const missing = [];
+        const queuedKeys = new Set();
+        routes.forEach((dayRoute) => {
+          Core.getRouteLegPairs(dayRoute.stops).forEach((leg) => {
+            if (!legDurationCache.has(leg.key) && !pendingLegKeys.has(leg.key) && !queuedKeys.has(leg.key)) {
+              queuedKeys.add(leg.key);
+              missing.push(leg);
+            }
+          });
+        });
+        if (missing.length === 0) return;
+
+        await Promise.all(missing.map(async (leg) => {
+          pendingLegKeys.add(leg.key);
+          try {
+            const sec = await fetchLegDurationSeconds(leg);
+            const label = Core.formatDurationKo(sec);
+            legDurationCache.set(leg.key, label);
+            updateLegDurationDom(leg.key, label);
+          } finally {
+            pendingLegKeys.delete(leg.key);
+          }
+        }));
       }
 
       function openPinModal(placeName) {
@@ -3398,6 +3556,7 @@
           scheduleSave();
           closeModal("pin-modal");
           renderRouteSection();
+          loadMissingLegDurations(trip);
           showToast("장소 위치를 확정해 네이버 경유지 길찾기에 반영했어요");
         }
       });
@@ -3426,8 +3585,22 @@
         }
 
         const blocksHtml = daysWithStops.map((dayRoute) => {
+          const legByIndex = new Map(
+            Core.getRouteLegPairs(dayRoute.stops).map((leg) => [leg.index, leg])
+          );
           const flowHtml = dayRoute.stops.map((stop, idx) => {
             const hasCoords = stop.lat !== null && stop.lng !== null;
+            let connectorHtml = "";
+            if (idx < dayRoute.stops.length - 1) {
+              const leg = legByIndex.get(idx);
+              if (leg) {
+                const cached = legDurationCache.get(leg.key);
+                const label = cached ? `${cached} →` : "소요 계산 중 →";
+                connectorHtml = `<span class="route-leg-duration" data-leg-key="${escapeHtml(leg.key)}" title="예상 자동차 이동 시간">${escapeHtml(label)}</span>`;
+              } else {
+                connectorHtml = `<span class="route-arrow" aria-hidden="true">→</span>`;
+              }
+            }
             return `
               <span class="route-stop-wrap">
                 <a
@@ -3444,7 +3617,7 @@
                 </a>
                 ${!hasCoords ? `<button type="button" class="route-pin-btn" data-pin-place="${escapeHtml(stop.place)}" title="네이버 지도 장소 특정">장소 확정</button>` : ""}
               </span>
-              ${idx < dayRoute.stops.length - 1 ? `<span class="route-arrow" aria-hidden="true">→</span>` : ""}
+              ${connectorHtml}
             `;
           }).join("");
 
@@ -3493,84 +3666,105 @@
           return;
         }
 
-        const grid = document.createElement("div");
-        grid.className = "places-grid";
+        const groups = Core.groupPlacesByCategory(places);
+        const groupList = document.createElement("div");
+        groupList.className = "place-group-list";
 
-        places.forEach((p) => {
-          const card = document.createElement("div");
-          card.className = "place-item";
-          const currentCat = p.category || "기타";
-          const visibleMemo = Core.getVisiblePlaceMemo(trip, p);
-          const optionsHtml = Core.CATEGORIES.map((cat) =>
-            `<option value="${escapeHtml(cat)}"${cat === currentCat ? " selected" : ""}>${escapeHtml(cat)}</option>`
-          ).join("");
+        groups.forEach((group) => {
+          const groupEl = document.createElement("div");
+          groupEl.className = "place-group";
+          groupEl.dataset.placeGroup = group.category;
 
-          if (editingPlaceId === p.id) {
+          const head = document.createElement("div");
+          head.className = "place-group-head";
+          head.innerHTML = `
+            <span class="place-cat" data-cat="${escapeHtml(group.category)}">${escapeHtml(group.category)}</span>
+            <span class="place-group-count">${group.places.length}곳</span>
+          `;
+          groupEl.appendChild(head);
+
+          const grid = document.createElement("div");
+          grid.className = "places-grid";
+
+          group.places.forEach((p) => {
+            const card = document.createElement("div");
+            card.className = "place-item";
+            const currentCat = p.category || "기타";
+            const visibleMemo = Core.getVisiblePlaceMemo(trip, p);
+            const optionsHtml = Core.CATEGORIES.map((cat) =>
+              `<option value="${escapeHtml(cat)}"${cat === currentCat ? " selected" : ""}>${escapeHtml(cat)}</option>`
+            ).join("");
+
+            if (editingPlaceId === p.id) {
+              card.innerHTML = `
+                <form class="place-edit-form" data-save-place-form="${escapeHtml(p.id)}">
+                  <input
+                    type="text"
+                    class="field-input"
+                    name="name"
+                    value="${escapeHtml(p.name || "")}"
+                    placeholder="장소 이름 또는 네이버 지도 링크"
+                    required
+                  />
+                  <select class="field-select" name="category" aria-label="카테고리 선택">
+                    ${optionsHtml}
+                  </select>
+                  <input
+                    type="text"
+                    class="field-input"
+                    name="memo"
+                    value="${escapeHtml(visibleMemo)}"
+                    placeholder="간단 메모 (선택)"
+                  />
+                  <div class="place-edit-footer">
+                    <button type="button" class="mini-btn cancel" data-cancel-edit-place>취소</button>
+                    <button type="submit" class="mini-btn save">저장</button>
+                  </div>
+                </form>
+              `;
+              grid.appendChild(card);
+              return;
+            }
+
+            const url = Core.getNaverMapUrl(p.name);
+            const isRawUrl = Core.isHttpUrl(p.name);
+            const displayTitle = Core.getPlaceDisplayName(p.name, visibleMemo);
+            const displayMemo = isRawUrl ? "" : visibleMemo;
+
             card.innerHTML = `
-              <form class="place-edit-form" data-save-place-form="${escapeHtml(p.id)}">
-                <input
-                  type="text"
-                  class="field-input"
-                  name="name"
-                  value="${escapeHtml(p.name || "")}"
-                  placeholder="장소 이름 또는 네이버 지도 링크"
-                  required
-                />
-                <select class="field-select" name="category" aria-label="카테고리 선택">
+              <div class="place-item-top">
+                <select
+                  class="place-cat-select"
+                  data-cat="${escapeHtml(currentCat)}"
+                  data-edit-place-cat="${escapeHtml(p.id)}"
+                  aria-label="${escapeHtml(displayTitle)} 카테고리 변경"
+                  title="클릭해서 카테고리 변경"
+                >
                   ${optionsHtml}
                 </select>
-                <input
-                  type="text"
-                  class="field-input"
-                  name="memo"
-                  value="${escapeHtml(visibleMemo)}"
-                  placeholder="간단 메모 (선택)"
-                />
-                <div class="place-edit-footer">
-                  <button type="button" class="mini-btn cancel" data-cancel-edit-place>취소</button>
-                  <button type="submit" class="mini-btn save">저장</button>
+                <div class="place-card-actions">
+                  <button type="button" class="place-edit-btn" data-edit-place="${escapeHtml(p.id)}" title="장소 수정">수정</button>
+                  <button type="button" class="col-del-btn" style="opacity:0.75;" data-del-place="${escapeHtml(p.id)}" title="장소 삭제">×</button>
                 </div>
-              </form>
+              </div>
+              <div class="place-name">${escapeHtml(displayTitle)}</div>
+              ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
+              <div class="place-item-bottom">
+                <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="naver-link-btn">
+                  <span class="naver-badge-n">N</span>
+                  네이버 지도 열기
+                </a>
+              </div>
             `;
             grid.appendChild(card);
-            return;
-          }
+          });
 
-          const url = Core.getNaverMapUrl(p.name);
-          const isRawUrl = Core.isHttpUrl(p.name);
-          const displayTitle = Core.getPlaceDisplayName(p.name, visibleMemo);
-          const displayMemo = isRawUrl ? "" : visibleMemo;
-
-          card.innerHTML = `
-            <div class="place-item-top">
-              <select
-                class="place-cat-select"
-                data-cat="${escapeHtml(currentCat)}"
-                data-edit-place-cat="${escapeHtml(p.id)}"
-                aria-label="${escapeHtml(displayTitle)} 카테고리 변경"
-                title="클릭해서 카테고리 변경"
-              >
-                ${optionsHtml}
-              </select>
-              <div class="place-card-actions">
-                <button type="button" class="place-edit-btn" data-edit-place="${escapeHtml(p.id)}" title="장소 수정">수정</button>
-                <button type="button" class="col-del-btn" style="opacity:0.75;" data-del-place="${escapeHtml(p.id)}" title="장소 삭제">×</button>
-              </div>
-            </div>
-            <div class="place-name">${escapeHtml(displayTitle)}</div>
-            ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
-            <div class="place-item-bottom">
-              <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="naver-link-btn">
-                <span class="naver-badge-n">N</span>
-                네이버 지도 열기
-              </a>
-            </div>
-          `;
-          grid.appendChild(card);
+          groupEl.appendChild(grid);
+          groupList.appendChild(groupEl);
         });
 
         placesList.innerHTML = "";
-        placesList.appendChild(grid);
+        placesList.appendChild(groupList);
 
         placesList.querySelectorAll("[data-edit-place-cat]").forEach((sel) => {
           sel.addEventListener("change", () => {

@@ -385,3 +385,67 @@ test("Round 3 Reqs 5 & 6: hides legacy timetable-copied memos and placeholder te
   assert.equal(core.getVisiblePlaceMemo(trip, trip.places[4]), "");
   assert.equal(core.getVisiblePlaceMemo(trip, trip.places[5]), "");
 });
+
+// ===== Round 4 Slice 1 (Req 3): Add '마트' category =====
+test("Round 4 Req 3: includes '마트' in CATEGORIES and allows setting a place category to '마트'", () => {
+  const core = loadPlannerCore();
+  assert.deepEqual(core.CATEGORIES, ["관광", "맛집", "카페", "숙소", "마트", "기타"]);
+
+  const trip = {
+    cells: {},
+    places: [{ id: "p1", name: "문막농협 하나로마트 본점", category: "기타", memo: "" }]
+  };
+  assert.equal(core.updatePlaceCategory(trip, "p1", "마트"), true);
+  assert.equal(trip.places[0].category, "마트");
+  assert.equal(core.getPlaceCategoryForCell(trip, "문막농협 하나로마트 본점"), "마트");
+});
+
+// ===== Round 4 Slice 2 (Req 2): Group registered places by category =====
+test("Round 4 Req 2: groups places in canonical category order, omits empty categories, and buckets unknown categories into '기타'", () => {
+  const core = loadPlannerCore();
+  const places = [
+    { id: "p1", name: "문막농협 하나로마트 본점", category: "마트" },
+    { id: "p2", name: "섬강막국수", category: "맛집" },
+    { id: "p3", name: "뮤지엄산", category: "관광" },
+    { id: "p4", name: "알수없는장소", category: "" },
+    { id: "p5", name: "초당순두부", category: "맛집" }
+  ];
+
+  const groups = core.groupPlacesByCategory(places);
+  assert.deepEqual(
+    groups.map((g) => ({ category: g.category, names: g.places.map((p) => p.name) })),
+    [
+      { category: "관광", names: ["뮤지엄산"] },
+      { category: "맛집", names: ["섬강막국수", "초당순두부"] },
+      { category: "마트", names: ["문막농협 하나로마트 본점"] },
+      { category: "기타", names: ["알수없는장소"] }
+    ]
+  );
+
+  assert.deepEqual(core.groupPlacesByCategory([]), []);
+});
+
+// ===== Round 4 Slice 3 (Req 1): Route leg duration formatting & adjacent leg pair extraction =====
+test("Round 4 Req 1: formats Korean travel durations cleanly and extracts only resolved adjacent leg pairs", () => {
+  const core = loadPlannerCore();
+
+  assert.equal(core.formatDurationKo(0), "");
+  assert.equal(core.formatDurationKo(null), "");
+  assert.equal(core.formatDurationKo(35), "약 1분");
+  assert.equal(core.formatDurationKo(2700), "약 45분");
+  assert.equal(core.formatDurationKo(7200), "약 2시간");
+  assert.equal(core.formatDurationKo(5700), "약 1시간 35분");
+
+  const stops = [
+    { order: 1, place: "A", lat: null, lng: null },
+    { order: 2, place: "B", lat: 37.4009, lng: 126.7335 },
+    { order: 3, place: "C", lat: 37.4155, lng: 127.8235 },
+    { order: 4, place: "D", lat: 37.3891, lng: 127.8401 }
+  ];
+  const legs = core.getRouteLegPairs(stops);
+  assert.equal(legs.length, 2);
+  assert.equal(legs[0].index, 1);
+  assert.equal(legs[0].key, "126.7335,37.4009;127.8235,37.4155");
+  assert.equal(legs[1].index, 2);
+  assert.equal(legs[1].key, "127.8235,37.4155;127.8401,37.3891");
+});
