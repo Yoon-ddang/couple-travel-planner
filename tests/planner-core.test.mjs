@@ -448,4 +448,9 @@ test("Round 4 Req 1: formats Korean travel durations cleanly and extracts only r
   assert.equal(legs[0].key, "126.7335,37.4009;127.8235,37.4155");
   assert.equal(legs[1].index, 2);
   assert.equal(legs[1].key, "127.8235,37.4155;127.8401,37.3891");
+
+  // Fallback haversine drive duration for ~96km straight (~125km road / 55km/h ≈ 2h 16m)
+  const fallbackSec = core.estimateFallbackDriveSeconds(legs[0].from, legs[0].to);
+  assert.ok(fallbackSec >= 7000 && fallbackSec <= 9500);
+  assert.equal(core.estimateFallbackDriveSeconds(legs[0].from, legs[0].from), 60);
 });

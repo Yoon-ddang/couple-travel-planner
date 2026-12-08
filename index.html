@@ -2045,7 +2045,7 @@
         return null;
       }
 
-      function parseCoord(value) {
+      function parseFiniteNumber(value) {
         if (value === null || value === undefined || value === "") return null;
         const n = Number(value);
         return Number.isFinite(n) ? n : null;
@@ -2061,7 +2061,7 @@
       function buildMultiWaypointNaverUrl(stops) {
         if (!Array.isArray(stops)) return "";
         const valid = stops.filter(
-          (s) => s && parseCoord(s.lat) !== null && parseCoord(s.lng) !== null
+          (s) => s && parseFiniteNumber(s.lat) !== null && parseFiniteNumber(s.lng) !== null
         );
         if (valid.length < 2) return "";
         const startSeg = formatNaverPoint(valid[0]);
@@ -2207,7 +2207,7 @@
       }
 
       function formatDurationKo(seconds) {
-        const sec = parseCoord(seconds);
+        const sec = parseFiniteNumber(seconds);
         if (sec === null || sec <= 0) return "";
         const totalMin = Math.max(1, Math.round(sec / 60));
         const hrs = Math.floor(totalMin / 60);
@@ -2223,10 +2223,10 @@
         for (let i = 0; i < stops.length - 1; i++) {
           const from = stops[i];
           const to = stops[i + 1];
-          const fLat = from ? parseCoord(from.lat) : null;
-          const fLng = from ? parseCoord(from.lng) : null;
-          const tLat = to ? parseCoord(to.lat) : null;
-          const tLng = to ? parseCoord(to.lng) : null;
+          const fLat = from ? parseFiniteNumber(from.lat) : null;
+          const fLng = from ? parseFiniteNumber(from.lng) : null;
+          const tLat = to ? parseFiniteNumber(to.lat) : null;
+          const tLng = to ? parseFiniteNumber(to.lng) : null;
           if (fLat === null || fLng === null || tLat === null || tLng === null) continue;
           legs.push({
             index: i,
@@ -2264,8 +2264,8 @@
         if (!Array.isArray(candidates) || candidates.length === 0) return null;
         for (const item of candidates) {
           if (!item || typeof item !== "object") continue;
-          const lat = parseCoord(item.lat);
-          const lng = parseCoord(item.lon !== undefined ? item.lon : item.lng);
+          const lat = parseFiniteNumber(item.lat);
+          const lng = parseFiniteNumber(item.lon !== undefined ? item.lon : item.lng);
           if (lat === null || lng === null) continue;
           const rawName = item.display_name || item.resolvedName || "";
           const resolvedName = String(rawName).split(",")[0].trim();
@@ -2276,8 +2276,8 @@
 
       function applyResolvedPlaceToTrip(trip, placeName, resolved) {
         if (!resolved) return false;
-        const lat = parseCoord(resolved.lat);
-        const lng = parseCoord(resolved.lng);
+        const lat = parseFiniteNumber(resolved.lat);
+        const lng = parseFiniteNumber(resolved.lng);
         if (lat === null || lng === null) return false;
         const target = findRegisteredPlace(trip, placeName);
         if (!target) return false;
@@ -2306,8 +2306,8 @@
             } else {
               const registered = findRegisteredPlace(trip, place);
               const visibleMemo = registered ? getVisiblePlaceMemo(trip, registered) : "";
-              const lat = registered ? parseCoord(registered.lat) : null;
-              const lng = registered ? parseCoord(registered.lng) : null;
+              const lat = registered ? parseFiniteNumber(registered.lat) : null;
+              const lng = registered ? parseFiniteNumber(registered.lng) : null;
               rawStops.push({
                 _key: key,
                 startTime: timeStr,
@@ -2349,8 +2349,9 @@
 
       globalThis.PlannerCore = {
         CATEGORIES,
+        DEFAULT_CATEGORY,
         isHttpUrl,
-        parseCoord,
+        parseFiniteNumber,
         getNaverMapUrl,
         encodeNaverCoord,
         parseNaverLocationInput,
@@ -2804,7 +2805,6 @@
         renderRouteSection();
         renderPlacesPanel();
         autoResolveTripPlaces(trip);
-        loadMissingLegDurations(trip);
       }
 
       function renderAll() {
@@ -3438,7 +3438,7 @@
       async function autoResolveTripPlaces(trip) {
         if (!trip || !Array.isArray(trip.places) || isResolvingPlaces) return;
         const missing = trip.places.filter((p) => {
-          const hasCoords = Core.parseCoord(p.lat) !== null && Core.parseCoord(p.lng) !== null;
+          const hasCoords = Core.parseFiniteNumber(p.lat) !== null && Core.parseFiniteNumber(p.lng) !== null;
           const hasDirectCoords = Boolean(Core.parseNaverLocationInput(p.name));
           const searchQuery = getPlaceSearchQuery(trip, p);
           const key = placeGeocodeKey(trip.id, p.name);
@@ -3463,29 +3463,32 @@
         if (updatedAny) {
           scheduleSave();
           renderRouteSection();
-          loadMissingLegDurations(trip);
         }
       }
 
-      function updateLegDurationDom(legKey, text) {
+      function updateLegDurationDom(legKey, text, isFallback = false) {
         routeSection.querySelectorAll("[data-leg-key]").forEach((el) => {
           if (el.dataset.legKey === legKey) {
             el.textContent = text ? `${text} →` : "→";
+            el.title = isFallback
+              ? "네트워크 제한으로 직선 거리 기준 추정 시간 표시 (실시간 교통은 네이버 지도 길찾기 확인)"
+              : "도로 경로 기준 예상 자동차 이동 시간 (실시간 교통은 네이버 지도 길찾기 확인)";
           }
         });
       }
 
       async function fetchLegDurationSeconds(leg) {
+        const osrmCoords = `${leg.from.lng},${leg.from.lat};${leg.to.lng},${leg.to.lat}`;
         try {
           const res = await fetch(
-            `https://router.project-osrm.org/route/v1/driving/${leg.key}?overview=false`
+            `https://router.project-osrm.org/route/v1/driving/${osrmCoords}?overview=false`
           );
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          const sec = data && data.routes && data.routes[0] && data.routes[0].duration;
-          if (Core.parseCoord(sec) !== null && Number(sec) > 0) return Number(sec);
+          const sec = Core.parseFiniteNumber(data && data.routes && data.routes[0] && data.routes[0].duration);
+          if (sec !== null && sec > 0) return { seconds: sec, isFallback: false };
         } catch {}
-        return Core.estimateFallbackDriveSeconds(leg.from, leg.to);
+        return { seconds: Core.estimateFallbackDriveSeconds(leg.from, leg.to), isFallback: true };
       }
 
       async function loadMissingLegDurations(trip) {
@@ -3506,10 +3509,10 @@
         await Promise.all(missing.map(async (leg) => {
           pendingLegKeys.add(leg.key);
           try {
-            const sec = await fetchLegDurationSeconds(leg);
-            const label = Core.formatDurationKo(sec);
-            legDurationCache.set(leg.key, label);
-            updateLegDurationDom(leg.key, label);
+            const { seconds, isFallback } = await fetchLegDurationSeconds(leg);
+            const label = Core.formatDurationKo(seconds);
+            if (!isFallback) legDurationCache.set(leg.key, label);
+            updateLegDurationDom(leg.key, label, isFallback);
           } finally {
             pendingLegKeys.delete(leg.key);
           }
@@ -3556,7 +3559,6 @@
           scheduleSave();
           closeModal("pin-modal");
           renderRouteSection();
-          loadMissingLegDurations(trip);
           showToast("장소 위치를 확정해 네이버 경유지 길찾기에 반영했어요");
         }
       });
@@ -3645,7 +3647,7 @@
           <div class="section-head">
             <div>
               <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
-              <p class="section-sub">시간표 일정 순서대로 출발지 · 경유지 · 도착지가 한 번에 네이버 지도 길찾기로 연결돼요</p>
+              <p class="section-sub">시간표 일정 순서대로 구간별 예상 운전 시간이 표시되며, 버튼 한 번으로 네이버 지도 경유지 길찾기가 열려요</p>
             </div>
           </div>
           <div class="route-day-list">${blocksHtml}</div>
@@ -3654,6 +3656,8 @@
         routeSection.querySelectorAll("[data-pin-place]").forEach((btn) => {
           btn.addEventListener("click", () => openPinModal(btn.dataset.pinPlace));
         });
+
+        loadMissingLegDurations(trip);
       }
 
       function renderPlacesPanel() {
@@ -3689,7 +3693,7 @@
           group.places.forEach((p) => {
             const card = document.createElement("div");
             card.className = "place-item";
-            const currentCat = p.category || "기타";
+            const currentCat = p.category || Core.DEFAULT_CATEGORY;
             const visibleMemo = Core.getVisiblePlaceMemo(trip, p);
             const optionsHtml = Core.CATEGORIES.map((cat) =>
               `<option value="${escapeHtml(cat)}"${cat === currentCat ? " selected" : ""}>${escapeHtml(cat)}</option>`
