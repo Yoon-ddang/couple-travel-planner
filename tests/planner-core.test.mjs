@@ -454,3 +454,63 @@ test("Round 4 Req 1: formats Korean travel durations cleanly and extracts only r
   assert.ok(fallbackSec >= 7000 && fallbackSec <= 9500);
   assert.equal(core.estimateFallbackDriveSeconds(legs[0].from, legs[0].from), 60);
 });
+
+// ===== Round 5 Slice 1: Format searched place descriptions cleanly =====
+test("Round 5 Slice 1: cleans citations/newlines and trims searched description to a concise single line", () => {
+  const core = loadPlannerCore();
+
+  assert.equal(core.formatPlaceDescription(""), "");
+  assert.equal(
+    core.formatPlaceDescription("뮤지엄 산은 강원특별자치도 원주시 지정면에 있는 전원형 미술관이다.[1]\n안도 타다오가 설계했다."),
+    "뮤지엄 산은 강원특별자치도 원주시 지정면에 있는 전원형 미술관이다."
+  );
+  assert.equal(
+    core.formatPlaceDescription("매우 긴 설명 문장이 들어오면 지정된 최대 길이에 맞춰서 깔끔하게 말줄임표로 잘라야 합니다.", 25),
+    "매우 긴 설명 문장이 들어오면 지정된 최대…"
+  );
+});
+
+// ===== Round 5 Slice 2: Infer brief description from place name/category when wiki unavailable =====
+test("Round 5 Slice 2: infers signature menu or concise venue type from parenthesized hints and keywords", () => {
+  const core = loadPlannerCore();
+
+  assert.equal(core.inferPlaceDescription("여지원 (숙주탕수육)", "맛집"), "대표메뉴: 숙주탕수육");
+  assert.equal(core.inferPlaceDescription("섬강막국수", "맛집"), "대표메뉴: 막국수");
+  assert.equal(core.inferPlaceDescription("다온추어탕", "맛집"), "대표메뉴: 추어탕");
+  assert.equal(core.inferPlaceDescription("소금산그랜드밸리 (출렁다리)", "관광"), "출렁다리 관광 명소");
+  assert.equal(core.inferPlaceDescription("이마트 원주점", "마트"), "여행 장보기 대형마트");
+  assert.equal(core.inferPlaceDescription("에코메트로3차더타워", "기타"), "");
+});
+
+// ===== Round 5 Slice 3: Store/update place description independently of manual memo =====
+test("Round 5 Slice 3: saves and edits place description without affecting manual memo", () => {
+  const core = loadPlannerCore();
+  const trip = {
+    cells: {},
+    places: [
+      { id: "p1", name: "섬강막국수", category: "맛집", memo: "점심 후보", isManualMemo: true }
+    ]
+  };
+
+  assert.equal(
+    core.applyPlaceDescription(trip, "p1", "대표메뉴: 메밀막국수(물/비빔) · 수육"),
+    true
+  );
+  assert.equal(trip.places[0].description, "대표메뉴: 메밀막국수(물/비빔) · 수육");
+  assert.equal(trip.places[0].memo, "점심 후보");
+  assert.equal(trip.places[0].isManualMemo, true);
+
+  assert.equal(
+    core.updatePlace(trip, "p1", {
+      name: "섬강막국수",
+      category: "맛집",
+      memo: "점심 후보",
+      description: "대표메뉴: 비빔막국수 · 수육"
+    }),
+    true
+  );
+  assert.equal(trip.places[0].description, "대표메뉴: 비빔막국수 · 수육");
+  assert.equal(trip.places[0].memo, "점심 후보");
+
+  assert.equal(core.applyPlaceDescription(trip, "missing", "설명"), false);
+});

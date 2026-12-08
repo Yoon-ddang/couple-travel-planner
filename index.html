@@ -1303,8 +1303,8 @@
       cursor: pointer;
       appearance: none;
       -webkit-appearance: none;
-      display: inline-flex;
-      align-items: center;
+      -moz-appearance: none;
+      display: inline-block;
       width: auto;
       height: 24px;
       white-space: nowrap;
@@ -1353,9 +1353,26 @@
       line-height: 1.3;
     }
 
-    .place-memo {
+    .place-desc {
       font-size: 12px;
       color: var(--ink-secondary);
+      background: var(--bg-canvas);
+      border-left: 2.5px solid var(--line-strong);
+      padding: 4px 8px;
+      border-radius: 6px;
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+
+    .place-desc[data-cat="맛집"] { border-left-color: var(--blush-accent); }
+    .place-desc[data-cat="카페"] { border-left-color: var(--butter-accent); }
+    .place-desc[data-cat="숙소"] { border-left-color: var(--sky-accent); }
+    .place-desc[data-cat="관광"] { border-left-color: var(--mint-accent); }
+    .place-desc[data-cat="마트"] { border-left-color: var(--peach-accent); }
+
+    .place-memo {
+      font-size: 12px;
+      color: var(--muted);
     }
 
     .place-item-bottom {
@@ -2179,6 +2196,21 @@
         target.category = nextCategory;
         target.memo = nextMemo;
         target.isManualMemo = Boolean(nextMemo);
+        if (updates.description !== undefined) {
+          target.description = formatPlaceDescription(updates.description);
+        } else if (oldKey !== newKey) {
+          delete target.description;
+        }
+        return true;
+      }
+
+      function applyPlaceDescription(trip, placeId, description) {
+        if (!trip || !Array.isArray(trip.places)) return false;
+        const target = trip.places.find((p) => p.id === placeId);
+        if (!target) return false;
+        const formatted = formatPlaceDescription(description);
+        if (!formatted) return false;
+        target.description = formatted;
         return true;
       }
 
@@ -2247,6 +2279,67 @@
         const straightKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         const roadKm = straightKm * 1.3;
         return Math.max(60, Math.round((roadKm / 55) * 3600));
+      }
+
+      function formatPlaceDescription(rawText, maxLen = 58) {
+        const cleaned = String(rawText || "")
+          .replace(/\[\d+\]/g, "")
+          .replace(/\((?:영어|한자|일본어|중국어|프랑스어|독일어|문화어)\s*:[^)]*\)/g, "")
+          .replace(/\r?\n+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!cleaned) return "";
+        const firstSentenceMatch = cleaned.match(/^.+?[.!?](?=\s|$)/);
+        const sentence = firstSentenceMatch ? firstSentenceMatch[0].trim() : cleaned;
+        if (sentence.length <= maxLen) return sentence;
+        return `${sentence.slice(0, maxLen - 1).trimEnd()}…`;
+      }
+
+      const FOOD_KEYWORDS = [
+        "막국수", "추어탕", "탕수육", "짬뽕", "알탕", "조개구이", "조개", "순두부",
+        "칼국수", "국밥", "냉면", "삼겹살", "갈비", "한우", "초밥", "횟집", "돈까스",
+        "닭갈비", "감자옹심이", "장칼국수", "물회", "해물탕", "파스타", "피자", "라멘"
+      ];
+
+      function inferPlaceDescription(displayName, category) {
+        const name = String(displayName || "").trim();
+        if (!name || isHttpUrl(name) || name === "네이버 지도 링크") return "";
+
+        const parenMatch = name.match(/\(([^)]+)\)/);
+        const hint = parenMatch ? parenMatch[1].trim() : "";
+
+        if (category === "맛집") {
+          if (hint) return `대표메뉴: ${hint}`;
+          const matchedFood = FOOD_KEYWORDS.find((kw) => name.includes(kw));
+          if (matchedFood) return `대표메뉴: ${matchedFood}`;
+          return "";
+        }
+
+        if (category === "관광") {
+          if (hint) return `${hint} 관광 명소`;
+          if (name.includes("미술관") || name.includes("뮤지엄")) return "전시·건축 관람 미술관";
+          if (name.includes("해변") || name.includes("해수욕장")) return "바다 산책 해변 명소";
+          if (name.includes("공원") || name.includes("수목원")) return "자연 산책 힐링 공원";
+          return "";
+        }
+
+        if (category === "마트") {
+          if (name.includes("하나로마트")) return "지역 농협 마트 · 장보기";
+          if (name.includes("이마트") || name.includes("롯데마트") || name.includes("홈플러스")) {
+            return "여행 장보기 대형마트";
+          }
+          return "여행 장보기 마트";
+        }
+
+        if (category === "카페") {
+          return hint ? `${hint} 카페` : "";
+        }
+
+        if (category === "숙소") {
+          return hint ? `${hint} 숙소` : "";
+        }
+
+        return "";
       }
 
       function computeDragScroll(startX, currentX, startScrollLeft, threshold = 6) {
@@ -2363,11 +2456,14 @@
         saveScheduleCell,
         updatePlaceCategory,
         updatePlace,
+        applyPlaceDescription,
         getVisiblePlaceMemo,
         groupPlacesByCategory,
         formatDurationKo,
         getRouteLegPairs,
         estimateFallbackDriveSeconds,
+        formatPlaceDescription,
+        inferPlaceDescription,
         computeDragScroll,
         pickFirstResolvedPlace,
         applyResolvedPlaceToTrip,
@@ -2436,8 +2532,8 @@
                 "11:00__d2": { text: "체크아웃", place: "" }
               },
               places: [
-                { id: "p1", name: "소래포구", category: "기타", memo: "출발지", lat: 37.4009748, lng: 126.7335469, resolvedName: "소래포구" },
-                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
+                { id: "p1", name: "소래포구", category: "기타", memo: "출발지", isManualMemo: true, description: "인천 대표 수산물 어시장 · 포구", lat: 37.4009748, lng: 126.7335469, resolvedName: "소래포구" },
+                { id: "p2", name: "뮤지엄산", category: "관광", memo: "", isManualMemo: false, description: "안도 타다오 설계 전원형 미술관 · 명상관·빛의 공간", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
               ]
             }
           ]
@@ -2460,9 +2556,11 @@
       let editingPlaceId = null;
       const pinModalState = { placeName: "" };
       const attemptedGeocodeKeys = new Set();
+      const attemptedDescKeys = new Set();
       const legDurationCache = new Map();
       const pendingLegKeys = new Set();
       let isResolvingPlaces = false;
+      let isFetchingDescriptions = false;
 
       // ================= DOM REFS =================
       const lockScreen = document.getElementById("lock-screen");
@@ -2805,6 +2903,7 @@
         renderRouteSection();
         renderPlacesPanel();
         autoResolveTripPlaces(trip);
+        autoFetchPlaceDescriptions(trip);
       }
 
       function renderAll() {
@@ -3466,6 +3565,69 @@
         }
       }
 
+      async function fetchKoreanWikiSummary(query) {
+        const clean = String(query || "").replace(/\([^)]*\)/g, "").trim();
+        if (clean.length < 2) return "";
+        try {
+          const searchRes = await fetch(
+            `https://ko.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=1&format=json&origin=*`
+          );
+          if (!searchRes.ok) return "";
+          const searchData = await searchRes.json();
+          const top = searchData && searchData.query && searchData.query.search && searchData.query.search[0];
+          if (!top || !top.title) return "";
+          const normQuery = clean.replace(/\s+/g, "").toLowerCase();
+          const normTitle = top.title.replace(/\s+/g, "").toLowerCase();
+          if (!normTitle.includes(normQuery) && !normQuery.includes(normTitle)) return "";
+
+          const sumRes = await fetch(
+            `https://ko.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(top.title)}`
+          );
+          if (!sumRes.ok) return "";
+          const sumData = await sumRes.json();
+          return Core.formatPlaceDescription(sumData && sumData.extract ? sumData.extract : "");
+        } catch {
+          return "";
+        }
+      }
+
+      async function autoFetchPlaceDescriptions(trip) {
+        if (!trip || !Array.isArray(trip.places) || isFetchingDescriptions) return;
+        const missing = trip.places.filter((p) => {
+          const hasDesc = Boolean(p && p.description && String(p.description).trim());
+          const key = placeGeocodeKey(trip.id, p && p.name);
+          return p && !hasDesc && !attemptedDescKeys.has(key);
+        });
+        if (missing.length === 0) return;
+
+        isFetchingDescriptions = true;
+        let updatedAny = false;
+        try {
+          for (const place of missing) {
+            const key = placeGeocodeKey(trip.id, place.name);
+            attemptedDescKeys.add(key);
+            const visibleMemo = Core.getVisiblePlaceMemo(trip, place);
+            const displayName = Core.getPlaceDisplayName(place.name, visibleMemo);
+            let desc = "";
+            if (place.category === "관광") {
+              desc = await fetchKoreanWikiSummary(displayName);
+            }
+            if (!desc) {
+              desc = Core.inferPlaceDescription(displayName, place.category || Core.DEFAULT_CATEGORY);
+            }
+            if (desc && Core.applyPlaceDescription(trip, place.id, desc)) {
+              updatedAny = true;
+            }
+          }
+        } finally {
+          isFetchingDescriptions = false;
+        }
+        if (updatedAny) {
+          scheduleSave();
+          renderPlacesPanel();
+        }
+      }
+
       function updateLegDurationDom(legKey, text, isFallback = false) {
         routeSection.querySelectorAll("[data-leg-key]").forEach((el) => {
           if (el.dataset.legKey === legKey) {
@@ -3716,6 +3878,13 @@
                   <input
                     type="text"
                     class="field-input"
+                    name="description"
+                    value="${escapeHtml(p.description || "")}"
+                    placeholder="장소 설명 · 대표메뉴 (선택)"
+                  />
+                  <input
+                    type="text"
+                    class="field-input"
                     name="memo"
                     value="${escapeHtml(visibleMemo)}"
                     placeholder="간단 메모 (선택)"
@@ -3733,6 +3902,7 @@
             const url = Core.getNaverMapUrl(p.name);
             const isRawUrl = Core.isHttpUrl(p.name);
             const displayTitle = Core.getPlaceDisplayName(p.name, visibleMemo);
+            const displayDesc = String(p.description || "").trim();
             const displayMemo = isRawUrl ? "" : visibleMemo;
 
             card.innerHTML = `
@@ -3752,6 +3922,7 @@
                 </div>
               </div>
               <div class="place-name">${escapeHtml(displayTitle)}</div>
+              ${displayDesc ? `<div class="place-desc" data-cat="${escapeHtml(currentCat)}">${escapeHtml(displayDesc)}</div>` : ""}
               ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
               <div class="place-item-bottom">
                 <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="naver-link-btn">
@@ -3804,8 +3975,9 @@
             const pid = form.dataset.savePlaceForm;
             const name = form.elements.name.value.trim();
             const category = form.elements.category.value;
+            const description = form.elements.description.value.trim();
             const memo = form.elements.memo.value.trim();
-            if (Core.updatePlace(trip, pid, { name, category, memo })) {
+            if (Core.updatePlace(trip, pid, { name, category, memo, description })) {
               editingPlaceId = null;
               scheduleSave();
               renderTripContent();
