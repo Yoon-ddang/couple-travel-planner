@@ -1084,6 +1084,7 @@
       user-select: none;
     }
 
+    [data-retry-duration][hidden] {display:none}
     .route-leg-duration {
       display: inline-flex;
       align-items: center;
@@ -1096,20 +1097,6 @@
       font-weight: 600;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
-    }
-
-    .route-pin-btn {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: var(--radius-pill);
-      background: var(--butter-bg);
-      border: 1px solid #f2dc9b;
-      color: var(--butter-accent);
-    }
-
-    .route-pin-btn:hover {
-      background: #fcefb9;
     }
 
     .place-card-actions {
@@ -1148,6 +1135,16 @@
       padding: 0 9px;
     }
 
+    .place-location {display:grid;gap:6px;padding:9px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;min-width:0;font-size:12px}
+    .place-location-header {display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:600}
+    .place-location-header a {color:#265985;font-weight:500;font-size:11.5px}
+    .place-location input.field-input {min-width:0;background:white}
+    .location-hint {color:var(--ink-secondary);font-size:11.5px;overflow-wrap:anywhere;line-height:1.5}
+    .confirm-location {display:flex;align-items:center;gap:5px;cursor:pointer;color:#216252}
+    .confirm-location[hidden] {display:none}
+    .confirm-location input {accent-color:#177e76}
+    .location-error {color:#9c3543;line-height:1.5}
+    .location-error:empty {display:none}
     .place-edit-footer {
       display: flex;
       justify-content: flex-end;
@@ -1647,7 +1644,7 @@
     }
   .slot-summary{font-size:11px;line-height:1.45;color:#576a74;white-space:normal;overflow-wrap:anywhere;margin-top:3px}
 .slot-summary:empty{display:none}
-.lookup-note,.journey p{font-size:12px;color:#576a74;margin:8px 0 12px}
+.journey p{font-size:12px;color:#576a74;margin:8px 0 12px}
 .journey{display:flex;align-items:center;gap:22px;background:#f4f9f8;border:1px solid #dcebe8;border-radius:16px;padding:18px;color:#26444a;margin:14px 0}
 .journey-map{width:45%;position:relative;flex:none;aspect-ratio:470/250;background:radial-gradient(#ccdfda 1px,transparent 1px) 0 0/16px 16px;border-radius:12px;overflow:hidden;isolation:isolate}
 .journey-map img{position:absolute;max-width:none;pointer-events:none;opacity:.76;filter:saturate(.7)}
@@ -1660,7 +1657,6 @@
 .journey-row b,.journey-row span{color:var(--line)}
 .journey-row a{display:inline-block;color:#27444b;text-decoration:none;overflow-wrap:anywhere;max-width:100%}
 .journey-row i{display:inline-block;border-radius:50%;background:var(--line);color:white;font:600 11px/20px sans-serif;text-align:center;width:20px;margin-right:5px}
-.route-leg-duration a{color:inherit;text-underline-offset:3px;padding:5px 3px;font-weight:700}
 .route-day-title,.route-day-title-left,.route-stop-wrap{flex-wrap:wrap}
 @media(max-width:740px){.journey{flex-direction:column;align-items:stretch;gap:10px;padding:12px}.journey-map{width:100%}.route-stop-wrap{max-width:100%}}
 </style>
@@ -1953,32 +1949,6 @@
           <label class="btn btn-soft btn-sm" for="import-json-input" style="cursor:pointer;">JSON 파일 불러오기</label>
           <input type="file" id="import-json-input" accept=".json,application/json" style="display:none;" />
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ================= MODAL: CONFIRM NAVER PLACE LOCATION ================= -->
-  <div class="modal-backdrop" id="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h2 class="modal-title" id="pin-modal-title">네이버 지도 장소 확정</h2>
-        <button type="button" class="modal-close" data-close-modal="pin-modal" aria-label="닫기">×</button>
-      </div>
-      <p class="sync-card-desc" id="pin-modal-desc">
-        네이버 지도에서 확인한 <strong>도로명 주소·지명</strong>(1순위 자동 확정)이나 <strong>네이버 지도 길찾기 링크 / 좌표</strong>를 입력하면 경유지 길찾기에 바로 반영돼요.
-      </p>
-      <div style="margin-bottom:10px;">
-        <a id="pin-naver-search-link" href="https://map.naver.com" target="_blank" rel="noopener noreferrer" class="btn btn-mint btn-sm">
-          네이버 지도에서 이 장소 주소 확인하기 ↗
-        </a>
-      </div>
-      <form id="pin-search-form" style="display:flex; gap:6px; margin-bottom:10px;">
-        <input type="text" id="pin-search-input" class="field-input" style="flex:1;" placeholder="도로명 주소, 지명, 네이버 길찾기 링크 또는 위도,경도" />
-        <button type="submit" class="btn btn-primary btn-sm" style="height:38px;">확정</button>
-      </form>
-      <div id="pin-modal-status" class="trip-caption-hint"></div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-soft" data-close-modal="pin-modal">닫기</button>
       </div>
     </div>
   </div>
@@ -2572,7 +2542,7 @@
       let activeDragScroll = null;
       let suppressNextCellClick = false;
       let editingPlaceId = null;
-      const pinModalState = { placeName: "" };
+
       const attemptedGeocodeKeys = new Set();
 
       const legDurationCache = new Map(); const secondsCache=new Map();
@@ -2787,7 +2757,7 @@
       const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
       let base=copy(state), revision=0, writing=null, deferred=null;
       function editing(){
-        return editingCellKey||editingPlaceId||document.querySelector('#trip-modal.open,#pin-modal.open');
+        return editingCellKey||editingPlaceId||document.querySelector('#trip-modal.open');
       }
       function applyDeferred(){
         if(!deferred||editing())return;
@@ -3739,6 +3709,16 @@
         return {seconds:route.duration,label:(Number.isFinite(km)?km.toFixed(1)+' km · ':'')+Core.formatDurationKo(route.duration)};
       }
       function updateTotals(trip){
+        const failed=[...routeSection.querySelectorAll('[data-leg-key]')].map(el=>el.dataset.legKey)
+          .filter(key=>legDurationCache.has(key)&&!secondsCache.has(key));
+        const retry=routeSection.querySelector('[data-retry-duration]');
+        if(retry){
+          retry.hidden=!failed.length;
+          retry.onclick=()=>{
+            for(const key of failed)legDurationCache.delete(key);
+            renderRouteSection();
+          };
+        }
         const routes=Core.buildTripRoutes(trip);
         routeSection.querySelectorAll('[data-total]').forEach(el=>{
           const day=routes.find(d=>String(d.dayId)===el.dataset.total);
@@ -3763,8 +3743,10 @@
               if(el.dataset.legKey===leg.key)el.textContent=result.label+' →';
             });
             updateTotals(getActiveTrip());
-            await new Promise(r=>setTimeout(r,1050));
-          }).catch(console.warn).finally(()=>pendingLegKeys.delete(leg.key));
+          }).catch(console.warn).finally(()=>{
+            pendingLegKeys.delete(leg.key);
+            return new Promise(r=>setTimeout(r,1050));
+          });
         }
       }
       function mapTiles(centerX,centerY,scale){
@@ -3812,53 +3794,6 @@
         return `<div class="journey">${separate?`<div class="journey-map">${mapTiles(centerX,centerY,scale)}<svg viewBox="0 0 470 250" role="group" aria-label="전체 여행 위치도. 번호를 누르면 네이버 지도가 열려요.">${paths}${dots}</svg><a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>`:''}<div><strong>전체 여행 동선</strong><p>${separate?'점선은 방문 순서만 연결해요. 실제 도로와 다를 수 있어요.':'방문 순서예요. 위치가 미확정이거나 점이 겹치면 위치도를 생략해요.'} 같은 번호는 같은 위치예요.</p>${rows}</div></div>`;
       }
 
-      function openPinModal(placeName) {
-        const trip = getActiveTrip();
-        if (!trip) return;
-        const registered = Core.findRegisteredPlace(trip, placeName);
-        const visibleMemo = registered ? Core.getVisiblePlaceMemo(trip, registered) : "";
-        const displayName = Core.getPlaceDisplayName(placeName, visibleMemo);
-        pinModalState.placeName = placeName;
-
-        const titleEl = document.getElementById("pin-modal-title");
-        const linkEl = document.getElementById("pin-naver-search-link");
-        const inputEl = document.getElementById("pin-search-input");
-        const statusEl = document.getElementById("pin-modal-status");
-
-        titleEl.textContent = `"${displayName}" 네이버 지도 장소 확정`;
-        linkEl.href = Core.getNaverMapUrl(placeName);
-        inputEl.value = getPlaceSearchQuery(trip, placeName);
-        statusEl.textContent = "도로명 주소·지명을 입력하거나 네이버 길찾기 링크/좌표를 붙여넣고 확정하세요.";
-
-        openModal("pin-modal");
-        inputEl.focus();
-      }
-
-      document.getElementById("pin-search-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const trip = getActiveTrip();
-        const query = document.getElementById("pin-search-input").value.trim();
-        const statusEl = document.getElementById("pin-modal-status");
-        if (!trip || !pinModalState.placeName || !query) return;
-
-        statusEl.textContent = "장소 위치 확인 중...";
-        const name=pinModalState.placeName;
-        const target=Core.findRegisteredPlace(trip,name);
-        const resolved = await resolveLocationQuery(query);
-        if(name!==pinModalState.placeName || getActiveTrip()!==trip || !target || target!==Core.findRegisteredPlace(trip,name) || query!==document.getElementById("pin-search-input").value.trim())return;
-        if (!resolved) {
-          statusEl.textContent = "위치를 찾지 못했어요. 위 버튼으로 네이버 지도에서 도로명 주소를 확인해 입력해 주세요.";
-          return;
-        }
-
-        if (Core.applyResolvedPlaceToTrip(trip, pinModalState.placeName, resolved)) {
-          target.manualPin=true; fillDescription(target); scheduleSave();
-          closeModal("pin-modal");
-          refreshPlaces(trip);
-          showToast("장소 위치를 확정해 네이버 경유지 길찾기에 반영했어요");
-        }
-      });
-
       function renderRouteSection() {
         const trip = getActiveTrip();
         if (!trip) {
@@ -3887,20 +3822,13 @@
             Core.getRouteLegPairs(dayRoute.stops).map((leg) => [leg.index, leg])
           );
           const flowHtml = dayRoute.stops.map((stop, idx) => {
-            const hasCoords = stop.lat !== null && stop.lng !== null;
-            const currentPlace=Core.findRegisteredPlace(trip,stop.place);
-            const needsConfirmation=hasCoords&&!currentPlace?.manualPin&&!currentPlace?.naverId;
             let connectorHtml = "";
             if (idx < dayRoute.stops.length - 1) {
               const leg = legByIndex.get(idx);
               if (leg) {
                 const cached = legDurationCache.get(leg.key);
                 const label = cached ? `${cached} →` : "소요 계산 중 →";
-                const link=Core.buildMultiWaypointNaverUrl([stop,dayRoute.stops[idx+1]]);
-                connectorHtml = `<span class="route-leg-duration">
-                  <span data-leg-key="${escapeHtml(leg.key)}" title="예상 자동차 이동 시간">${escapeHtml(label)}</span>
-                  <a target="_blank" rel="noopener noreferrer" href="${escapeHtml(link)}" aria-label="${escapeHtml(stop.displayName)}에서 ${escapeHtml(dayRoute.stops[idx+1].displayName)}까지 길찾기">길찾기 ↗</a>
-                </span>`;
+                connectorHtml = `<span class="route-leg-duration" data-leg-key="${escapeHtml(leg.key)}" title="예상 자동차 이동 시간">${escapeHtml(label)}</span>`;
               } else {
                 connectorHtml = `<span class="route-arrow" style="font-size:12px">위치 확인 필요 →</span>`;
               }
@@ -3919,8 +3847,6 @@
                   <span class="route-stop-name">${escapeHtml(stop.displayName)}</span>
                   <span class="place-cat place-cat-sm" data-cat="${escapeHtml(stop.category)}">${escapeHtml(stop.category)}</span>
                 </a>
-                ${needsConfirmation?`<button type="button" class="route-pin-btn" data-confirm-pin="${escapeHtml(stop.place)}">이 위치 확정</button>`:""}
-                <button type="button" class="route-pin-btn" data-pin-place="${escapeHtml(stop.place)}">${hasCoords?"위치 수정":"장소 확정"}</button>
               </span>
               ${connectorHtml}
             `;
@@ -3932,7 +3858,7 @@
               const part=dayRoute.stops.slice(i,i+7);
               links.push('<a target="_blank" rel="noopener noreferrer" class="btn btn-mint btn-sm" href="'+escapeHtml(Core.buildMultiWaypointNaverUrl(part))+'">'+(i+1)+'–'+(i+part.length)+' 길찾기 ↗</a>');
             }
-          }else links.push('<small>빠진 위치를 확정하면 전체 길찾기가 열려요</small>');
+          }else links.push('<small>가볼 곳에서 빠진 위치를 입력해 주세요</small>');
           const naverAllBtnHtml=links.join(" ");
 
       return `
@@ -3953,26 +3879,14 @@
           <div class="section-head">
             <div>
               <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
-              <p class="section-sub">장소를 누르면 네이버 지도가, 길찾기를 누르면 자동차 경로가 열려요. 자동차 예상 시간은 실시간 정체를 반영하지 않아요. 도로 정보 © OpenStreetMap 기여자 · OSRM</p>
+              <p class="section-sub">자동차 예상 시간은 실시간 정체를 반영하지 않아요. 도로 정보 © OpenStreetMap 기여자 · OSRM</p>
             </div>
           </div>
-          ${diagram(daysWithStops)}<div class="lookup-note">${localHelper?"네이버 통합검색의 첫 장소를 사용해요. 지점이 다르면 위치 수정에서 변경하세요.":"OpenStreetMap 첫 검색 결과를 사용해요. 지점이 다르면 위치 수정에서 좌표를 지정하세요."} <button type="button" class="route-pin-btn" data-retry>다시 조회</button></div>
+          <button class="btn btn-soft btn-sm" type="button" data-retry-duration hidden>이동시간 다시 조회</button>
+          ${diagram(daysWithStops)}
           <div class="route-day-list">${blocksHtml}</div>
         `;
 
-        routeSection.querySelectorAll('[data-confirm-pin]').forEach(btn=>btn.onclick=()=>{
-          const p=Core.findRegisteredPlace(trip,btn.dataset.confirmPin);
-          if(!Core.valid(p)||!confirm([p.resolvedName||p.name,p.summary,p.lat+', '+p.lng,'이 위치로 확정할까요?'].filter(Boolean).join('\n')))return;
-          p.manualPin=true;scheduleSave();refreshPlaces(trip);
-        });
-        routeSection.querySelectorAll("[data-pin-place]").forEach((btn) => {
-          btn.addEventListener("click", () => openPinModal(btn.dataset.pinPlace));
-        });
-
-        routeSection.querySelector('[data-retry]').onclick=()=>{
-          for(const [k,v] of legDurationCache)if(!secondsCache.has(k))legDurationCache.delete(k);
-          attemptedGeocodeKeys.clear(); renderTripContent();
-        };
         loadMissingLegDurations(trip);
       }
 
@@ -4043,6 +3957,17 @@
                     value="${escapeHtml(visibleMemo)}"
                     placeholder="간단 메모 (선택)"
                   />
+                  <div class="place-location">
+                    <div class="place-location-header">
+                      <label for="edit-location">장소 위치</label>
+                      <a href="${escapeHtml(Core.getNaverMapUrl(p.name,p))}" target="_blank" rel="noopener noreferrer">네이버 지도 ↗</a>
+                    </div>
+                    <input id="edit-location" class="field-input" name="location" type="text" autocomplete="off"
+                      value="${Core.valid(p)?escapeHtml(p.lat+', '+p.lng):''}" placeholder="주소 또는 위도, 경도" aria-describedby="location-help" />
+                    <span id="location-help" class="location-hint">주소, 좌표 또는 좌표가 포함된 네이버 지도 링크를 입력하세요.</span>
+                    ${Core.valid(p)&&!p.manualPin&&!p.naverId ? `<label class="confirm-location"><input name="acceptLocation" type="checkbox"> 이 위치로 확정</label>` : ""}
+                    <span role="status" class="location-error"></span>
+                  </div>
                   <div class="place-edit-footer">
                     <button type="button" class="mini-btn cancel" data-cancel-edit-place>취소</button>
                     <button type="submit" class="mini-btn save">저장</button>
@@ -4125,9 +4050,42 @@
         });
 
         placesList.querySelectorAll("[data-save-place-form]").forEach((form) => {
-          form.addEventListener("submit", (e) => {
+          const locationField=form.elements.namedItem('location');
+          const accept=form.elements.namedItem('acceptLocation');
+          locationField.addEventListener('input',()=>{
+            form.querySelector('.location-error').textContent='';
+            if(accept){
+              accept.closest('label').hidden=locationField.value.trim()!==locationField.defaultValue;
+              if(accept.closest('label').hidden)accept.checked=false;
+            }
+          });
+          form.addEventListener("submit", async (e) => {
             e.preventDefault();
             const pid = form.dataset.savePlaceForm;
+            const input = locationField;
+            const error = form.querySelector('.location-error');
+            const submit = form.querySelector('[type="submit"]');
+            if(submit.disabled)return;
+            const query = input.value.trim();
+            let position = null;
+            if(!query&&input.defaultValue){
+              error.textContent='기존 위치를 바꾸려면 새 주소나 좌표를 입력해 주세요.';
+              input.focus();return;
+            }
+            if(query && query!==input.defaultValue){
+              submit.disabled=true;
+              submit.textContent='조회 중…';
+              error.textContent='';
+              try { position=await resolveLocationQuery(query); }
+              catch { position=null; }
+              finally { submit.disabled=false;submit.textContent='저장'; }
+              if(!form.isConnected||!isUnlocked||getActiveTrip()!==trip||editingPlaceId!==pid||query!==input.value.trim())return;
+              if(!Core.valid(position)){
+                error.textContent='위치를 찾지 못했어요. 주소나 좌표를 확인해 주세요.';
+                input.focus();
+                return;
+              }
+            }
             const prevPlace = (trip.places || []).find((p) => p.id === pid);
             const name = form.elements.name.value.trim();
             const category = form.elements.category.value;
@@ -4138,7 +4096,12 @@
             const payload = renamed && descUnchanged
               ? { name, category, memo }
               : { name, category, memo, description: rawDesc };
+            if(accept?.checked&&renamed)position=Core.parseNaverLocationInput(query);
             if (Core.updatePlace(trip, pid, payload)) { 
+              if(position){
+                Core.applyResolvedPlaceToTrip(trip,name,position);
+                prevPlace.manualPin=true;
+              }else if(accept?.checked&&Core.valid(prevPlace))prevPlace.manualPin=true;
               if(!descUnchanged)delete prevPlace.autoDescription;
               fillDescription(prevPlace);
               editingPlaceId = null;
