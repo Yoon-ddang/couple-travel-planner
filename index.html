@@ -1141,8 +1141,17 @@
     .place-location input.field-input {min-width:0;background:white}
     .location-hint {color:var(--ink-secondary);font-size:11.5px;overflow-wrap:anywhere;line-height:1.5}
     .confirm-location {display:flex;align-items:center;gap:5px;cursor:pointer;color:#216252}
-    .confirm-location[hidden] {display:none}
-    .confirm-location input {accent-color:#177e76}
+    [data-use-station][hidden],.confirm-location[hidden] {display:none}
+
+    .pick-map{position:relative;border-radius:9px;overflow:hidden;background:#e9efed}
+    .pick-surface{position:relative;width:100%;height:252px;cursor:crosshair;touch-action:none;user-select:none;overflow:hidden}
+    .pick-surface img{position:absolute;pointer-events:none;max-width:none}
+    .pick-pin{position:absolute;width:22px;height:22px;border-radius:50% 50% 50% 0;background:#cf4055;border:3px solid white;box-shadow:0 1px 5px #0004;transform:translate(0,-100%) rotate(-45deg);transform-origin:bottom left;pointer-events:none}
+    .pick-controls{position:absolute;right:7px;top:7px;display:grid;border-radius:8px;box-shadow:0 2px 5px #0002;overflow:hidden}
+    .pick-controls button{width:34px;height:34px;background:#fff;color:#24464e;font-size:20px;line-height:1}
+    .pick-controls button+button{border-top:1px solid #ddd}
+    .pick-controls button:disabled{color:#aaa}
+    .place-item:has(.pick-map:not([hidden])){grid-column:1/-1;width:100%;max-width:540px}
     .location-error {color:#9c3543;line-height:1.5}
     .location-error:empty {display:none}
     .place-edit-footer {
@@ -1295,6 +1304,8 @@
       background: #ffffff;
     }
 
+    .location-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;margin-bottom:14px;background:#fff7e8;border:1px solid #f5deb8;font-size:13px;color:#84470e;border-radius:12px;font-weight:600}
+    .location-missing{align-self:flex-start;color:#8c4609;background:#fff1d8;border:1px solid #f7d6a2;border-radius:8px;padding:4px 7px;font-size:12px;font-weight:600}
     .place-item-top {
       display: flex;
       align-items: flex-start;
@@ -2553,6 +2564,7 @@
       let activeDragScroll = null;
       let suppressNextCellClick = false;
       let editingPlaceId = null;
+      let displayedTripId=null, missingOnly=false;
 
       const attemptedGeocodeKeys = new Set();
 
@@ -2990,6 +3002,9 @@
       function renderTripContent() {
         applyDeferred();
         const trip = getActiveTrip();
+        if(displayedTripId!==trip?.id){
+          displayedTripId=trip?.id;missingOnly=false;editingPlaceId=null;
+        }
         if(trip){
           trip.places ||= [];
           for(const cell of Object.values(trip.cells||{})){
@@ -3444,6 +3459,7 @@
             scheduleSave();
             renderScheduleSheet();
             renderRouteSection();
+            if(!editingPlaceId)renderPlacesPanel();
           });
         });
 
@@ -3460,6 +3476,7 @@
             scheduleSave();
             renderScheduleSheet();
             renderRouteSection();
+            if(!editingPlaceId)renderPlacesPanel();
           });
         });
 
@@ -4808,23 +4825,29 @@ SOFTWARE.
           });
         }
       }
-      function mapTiles(centerX,centerY,scale){
+      function mapTiles(centerX,centerY,scale,width=470,height=250){
         // The diagram already uses Web Mercator in degrees, north at the top.
         // Match the map resolution to the viewport without a map SDK.
         const zoom=Math.max(0,Math.min(19,Math.round(Math.log2(360*scale/256))));
         const count=2**zoom, size=360*scale/count;
-        const left=(180+centerX)*scale-235, top=(180+centerY)*scale-125;
+        const left=(180+centerX)*scale-width/2, top=(180+centerY)*scale-height/2;
         const parts=[];
-        for(let x=Math.floor(left/size);x<Math.ceil((left+470)/size);x++){
-          for(let y=Math.floor(top/size);y<Math.ceil((top+250)/size);y++){
+        for(let x=Math.floor(left/size);x<Math.ceil((left+width)/size);x++){
+          for(let y=Math.floor(top/size);y<Math.ceil((top+height)/size);y++){
             if(y<0||y>=count)continue;
             const column=((x%count)+count)%count;
             const src='https://tile.openstreetmap.org/'+zoom+'/'+column+'/'+y+'.png';
-            const style='left:'+((x*size-left)*100/470)+'%;top:'+((y*size-top)*100/250)+'%;width:'+(size*100/470)+'%;height:'+(size*100/250)+'%';
+            const style='left:'+((x*size-left)*100/width)+'%;top:'+((y*size-top)*100/height)+'%;width:'+(size*100/width)+'%;height:'+(size*100/height)+'%';
             parts.push('<img alt="" loading="lazy" decoding="async" referrerpolicy="origin" style="'+style+'" src="'+src+'">');
           }
         }
         return parts.join('');
+      }
+
+      function locationConfirmed(p){
+        if(!Core.valid(p))return false;
+        return Boolean(p.manualPin||p.naverId||['station','first'].includes(p.lookupSource)
+          ||Core.valid(Core.parseNaverLocationInput(p.name)));
       }
 
       function diagram(days){
@@ -4844,7 +4867,8 @@ SOFTWARE.
           p.x=235+(p.x-centerX)*scale;
           p.y=125+(p.y-centerY)*scale;
         }
-        const confirmed=all.every(stop=>{const p=Core.findRegisteredPlace(getActiveTrip(),stop.place);return p?.manualPin||p?.naverId||['station','first'].includes(p?.lookupSource)||Core.valid(Core.parseNaverLocationInput(stop.place))});
+        const trip=getActiveTrip();
+        const confirmed=all.every(stop=>locationConfirmed(Core.findRegisteredPlace(trip,stop.place)));
         const separate=confirmed&&pts.every((p,i)=>pts.slice(i+1).every(q=>Math.hypot(p.x-q.x,p.y-q.y)>32));
         const pos=p=>coords.get(key(p));
         const rows=days.map((d,i)=>`<div class="journey-row" style="--line:${palette[i%4]}"><b>${escapeHtml(d.dayLabel)}</b><div>${d.stops.map(p=>`<a href="${escapeHtml(p.mapUrl)}" target="_blank" rel="noopener noreferrer"><i>${pos(p).n}</i>${escapeHtml(p.displayName)}</a>`).join(' <span>→</span> ')}</div></div>`).join('');
@@ -4959,7 +4983,12 @@ SOFTWARE.
           return;
         }
 
-        const groups = Core.groupPlacesByCategory(places);
+        const used=new Set(Object.values(trip.cells||{}).map(c=>String(c.place||'').trim().toLowerCase()));
+        const scheduled=new Set(places.filter(p=>used.has(p.name.trim().toLowerCase())).map(p=>p.id));
+        const missing=places.filter(p=>!locationConfirmed(p));
+        const onRoute=missing.filter(p=>scheduled.has(p.id));
+        if(!missing.length)missingOnly=false;
+        const groups = Core.groupPlacesByCategory(missingOnly ? missing : places);
         const groupList = document.createElement("div");
         groupList.className = "place-group-list";
 
@@ -4989,6 +5018,8 @@ SOFTWARE.
             ).join("");
 
             if (editingPlaceId === p.id) {
+              const stations=stationMatches(p.name);
+              const match=stations.length===1&&p.lookupSource!=='station' ? stations[0] : null;
               card.innerHTML = `
                 <form class="place-edit-form" data-save-place-form="${escapeHtml(p.id)}">
                   <div class="place-query">
@@ -5020,8 +5051,18 @@ SOFTWARE.
                     </div>
                     <input id="edit-location" class="field-input" name="location" type="text" autocomplete="off"
                       value="${Core.valid(p)?escapeHtml(p.lat+', '+p.lng):''}" placeholder="주소 또는 위도, 경도" aria-describedby="location-help" />
-                    <span id="location-help" class="location-hint">주소, 좌표 또는 좌표가 포함된 네이버 지도 링크를 입력하세요.</span>
-                    ${Core.valid(p)&&!p.manualPin&&!p.naverId&&!['station','first'].includes(p.lookupSource) ? `<label class="confirm-location"><input name="acceptLocation" type="checkbox"> 이 위치로 확정</label>` : ""}
+                    ${match ? `<button type="button" class="btn btn-mint btn-sm" data-use-station>${escapeHtml(match.resolvedName)} ${escapeHtml(match.summary.split(" · ")[0])}으로 맞추기</button>` : ""}
+                    <button type="button" class="btn btn-soft btn-sm" data-open-map aria-expanded="false">지도에서 선택</button>
+                    <div class="pick-map" role="group" aria-label="위치 선택 지도" hidden>
+                      <div class="pick-surface"></div>
+                      <div class="pick-controls">
+                        <button type="button" aria-label="확대" data-zoom-in>+</button>
+                        <button type="button" aria-label="축소" data-zoom-out>−</button>
+                      </div>
+                      <a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+                    </div>
+                    <span id="location-help" class="location-hint">지도를 끌어 이동하고 원하는 지점을 누른 뒤 저장하세요. 주소나 좌표도 입력할 수 있어요.</span>
+                    ${Core.valid(p)&&!locationConfirmed(p) ? `<button class="btn btn-mint btn-sm confirm-location" type="button">이 위치로 확정하고 저장</button>` : ""}
                     <span role="status" class="location-error"></span>
                   </div>
                   <div class="place-edit-footer">
@@ -5067,6 +5108,12 @@ SOFTWARE.
               ${p.placeAddress ? `<div class="place-memo">${p.lookupSource==="first"?"첫 결과 · ":""}${escapeHtml(p.placeAddress)}</div>` : ""}
               ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
             `;
+            if(!locationConfirmed(p)){
+              const badge=document.createElement('span');
+              badge.className='location-missing';
+              badge.textContent='위치 미확정'+(scheduled.has(p.id)?' · 일정에 포함':'')+(Core.valid(p)?' · 후보 있음':'');
+              card.querySelector('.place-name-link').after(badge);
+            }
             grid.appendChild(card);
           });
 
@@ -5075,6 +5122,18 @@ SOFTWARE.
         });
 
         placesList.innerHTML = "";
+        if(missing.length){
+          const info=document.createElement('div');
+          info.className='location-summary';
+          info.textContent='위치 미확정 '+missing.length+'곳 · 일정에 포함된 미확정 '+onRoute.length+'곳';
+          const filter=document.createElement('button');
+          filter.type='button';filter.className='btn btn-soft btn-sm';
+          filter.textContent=missingOnly?'전체 보기':'미확정만 보기';
+          filter.disabled=!!editingPlaceId;
+          filter.onclick=()=>{missingOnly=!missingOnly;renderPlacesPanel()};
+          info.appendChild(filter);
+          placesList.appendChild(info);
+        }
         placesList.appendChild(groupList);
 
         placesList.querySelectorAll("[data-edit-place-cat]").forEach((sel) => {
@@ -5109,14 +5168,26 @@ SOFTWARE.
         placesList.querySelectorAll("[data-save-place-form]").forEach((form) => {
           const locationField=form.elements.namedItem('location');
           const editSearch=bindPlaceSearch(form,form.elements.namedItem('name'));
-          const accept=form.elements.namedItem('acceptLocation');
+          const useStation=form.querySelector('[data-use-station]');
+          if(useStation){
+            form.elements.namedItem('name').addEventListener('input',()=>{useStation.hidden=true});
+            useStation.onclick=()=>{
+              useStation.hidden=true;
+              form.querySelector('[data-find-place]').click();
+            };
+          }
+          bindLocationMap(form,trip);
+          const accept=form.querySelector('.confirm-location');
+          let confirmCandidate=false;
+          if(accept)accept.addEventListener('click',()=>{
+            confirmCandidate=true;
+            form.requestSubmit();
+            confirmCandidate=false;
+          });
           locationField.addEventListener('input',()=>{
             editSearch.clear();
             form.querySelector('.location-error').textContent='';
-            if(accept){
-              accept.closest('label').hidden=locationField.value.trim()!==locationField.defaultValue;
-              if(accept.closest('label').hidden)accept.checked=false;
-            }
+            if(accept)accept.hidden=locationField.value.trim()!==locationField.defaultValue;
           });
           form.addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -5155,12 +5226,12 @@ SOFTWARE.
             const payload = renamed && descUnchanged
               ? { name, category, memo }
               : { name, category, memo, description: rawDesc };
-            if(!position&&accept?.checked&&renamed)position=Core.parseNaverLocationInput(query);
+            if(!position&&confirmCandidate&&renamed)position=Core.parseNaverLocationInput(query);
             if (Core.updatePlace(trip, pid, payload)) { 
               if(position){
                 Core.applyResolvedPlaceToTrip(trip,name,position);
                 prevPlace.manualPin=true;
-              }else if(accept?.checked&&Core.valid(prevPlace))prevPlace.manualPin=true;
+              }else if(confirmCandidate&&Core.valid(prevPlace))prevPlace.manualPin=true;
               if(!descUnchanged)delete prevPlace.autoDescription;
               fillDescription(prevPlace);
               editingPlaceId = null;
@@ -5186,6 +5257,91 @@ SOFTWARE.
             renderTripContent();
           });
         });
+      }
+
+      function bindLocationMap(form,trip){
+        const input=form.elements.namedItem('location');
+        const toggle=form.querySelector('[data-open-map]');
+        const panel=form.querySelector('.pick-map');
+        const surface=panel.querySelector('.pick-surface');
+        const zoomIn=panel.querySelector('[data-zoom-in]');
+        const zoomOut=panel.querySelector('[data-zoom-out]');
+        const project=p=>({x:Number(p.lng),y:-Math.asinh(Math.tan(p.lat*Math.PI/180))*180/Math.PI});
+        const limit=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+        let center,zoom,marker,drag;
+        const scale=()=>256*2**zoom/360;
+        function paint(){
+          if(panel.hidden)return;
+          const w=surface.clientWidth,h=surface.clientHeight;
+          if(!w||!h)return;
+          const k=scale();
+          surface.innerHTML=mapTiles(center.x,center.y,k,w,h);
+          if(marker){
+            const pin=document.createElement('span');
+            pin.className='pick-pin';
+            pin.style.left=(w/2+(marker.x-center.x)*k)+'px';
+            pin.style.top=(h/2+(marker.y-center.y)*k)+'px';
+            surface.append(pin);
+          }
+          zoomIn.disabled=zoom>=19;
+          zoomOut.disabled=zoom<=6;
+        }
+        function start(){
+          const point=Core.parseNaverLocationInput(input.value);
+          const known=trip.places.filter(Core.valid);
+          const median=field=>known.map(p=>Number(p[field])).sort((a,b)=>a-b)[Math.floor(known.length/2)];
+          marker=Core.valid(point)?project(point):null;
+          center=marker||project(known.length?{lat:median('lat'),lng:median('lng')}:{lat:36.2,lng:127.6});
+          zoom=marker?16:known.length?12:7;
+          paint();
+        }
+        toggle.onclick=()=>{
+          panel.hidden=!panel.hidden;
+          toggle.setAttribute('aria-expanded',String(!panel.hidden));
+          toggle.textContent=panel.hidden?'지도에서 선택':'지도 닫기';
+          if(!panel.hidden)start();
+        };
+        const zoomBy=delta=>{
+          if(marker&&Math.abs(marker.x-center.x)*scale()<surface.clientWidth/2&&Math.abs(marker.y-center.y)*scale()<surface.clientHeight/2)center=marker;
+          zoom=limit(zoom+delta,6,19);paint();
+        };
+        zoomIn.onclick=()=>zoomBy(1);
+        zoomOut.onclick=()=>zoomBy(-1);
+        surface.onpointerdown=e=>{
+          if(!e.isPrimary||e.button!==0)return;
+          surface.setPointerCapture(e.pointerId);
+          drag={x:e.clientX,y:e.clientY,id:e.pointerId};
+        };
+        surface.onpointercancel=()=>{drag=null;paint()};
+        surface.onpointermove=e=>{
+          if(drag?.id!==e.pointerId)return;
+          const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+          for(const el of surface.children)el.style.translate=dx+'px '+dy+'px';
+        };
+        surface.onpointerup=e=>{
+          if(drag?.id!==e.pointerId)return;
+          const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+          drag=null;
+          if(Math.hypot(dx,dy)>5){
+            center={x:limit(center.x-dx/scale(),-180,180),y:limit(center.y-dy/scale(),-179,179)};
+            paint();return;
+          }
+          const box=surface.getBoundingClientRect();
+          const x=center.x+(e.clientX-box.left-box.width/2)/scale();
+          const y=center.y+(e.clientY-box.top-box.height/2)/scale();
+          const lat=Math.atan(Math.sinh(-y*Math.PI/180))*180/Math.PI;
+          if(Math.abs(x)>180||Math.abs(lat)>85){paint();return}
+          input.value=Number(lat.toFixed(7))+', '+Number(x.toFixed(7));
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+        };
+        input.addEventListener('input',()=>{
+          if(panel.hidden)return;
+          const pt=Core.parseNaverLocationInput(input.value);
+          marker=Core.valid(pt)?project(pt):null;
+          paint();
+        });
+        form.querySelector('.place-options').addEventListener('change',()=>{if(!panel.hidden)start()});
+        form.querySelector('[data-find-place]').addEventListener('click',()=>{if(!panel.hidden)toggle.click()});
       }
 
       function bindPlaceSearch(form,input){
