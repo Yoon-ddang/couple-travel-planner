@@ -3015,8 +3015,8 @@
         }
         renderScheduleSheet();
         renderRouteSection();
-        renderPlacesPanel();
         autoResolveTripPlaces(trip);
+        renderPlacesPanel();
 
       }
 
@@ -4644,15 +4644,49 @@ SOFTWARE.
         ['평래옥','19777284',37.564901,126.9903879,'서울 중구 마른내로','한식'],
         ['낙천회관','13090639',38.2015042,128.5828822,'강원 속초시 수복로','냉면']
       ].map(([resolvedName,naverId,lat,lng,address,type])=>({resolvedName,naverId,lat,lng,address,summary:type+' · '+address}));
+      function areaWords(address){
+        const words=new Set();
+        for(const word of String(address||'').split(/\s+/)){
+          if(!/^[가-힣]{2,}$/.test(word))continue;
+          words.add(word);
+          const short=word.replace(/(특별자치도|특별자치시|특별시|광역시|시|군|구|도)$/,'');
+          if(short.length>=2)words.add(short);
+        }
+        return words;
+      }
+      function matchesPlace(query,place){
+        const name=placeKey(place.resolvedName);
+        if(!name)return false;
+        if(name===placeKey(query))return true;
+        const parts=query.trim().split(/\s+/);
+        const area=areaWords(place.address);
+        while(parts.length>1&&area.has(parts[0])){
+          parts.shift();
+          if(name===placeKey(parts.join('')))return true;
+        }
+        return false;
+      }
+      function cityMatch(trip,choices){
+        if(choices.length<2||choices.some(v=>!v.address))return null;
+        const words=String(trip?.title||'').split(/[^가-힣]+/).filter(Boolean);
+        const matches=choices.filter(v=>{
+          const cities=v.address.split(/\s+/).filter(w=>/^(서울|인천|부산|대전|대구|울산|광주|세종)$|[시군구]$/.test(w));
+          const names=areaWords(cities.join(' '));
+          return words.some(word=>names.has(word));
+        });
+        return matches.length===1?matches[0]:null;
+      }
       function savedMatches(name){
         const key=placeKey(name);
-        return naverPlaces.filter(v=>placeKey(v.resolvedName)===key);
+        if(!/\s/.test(name))return naverPlaces.filter(v=>placeKey(v.resolvedName)===key);
+        return naverPlaces.filter(v=>matchesPlace(name,v));
       }
       function assignLocalPlace(trip,p){
         if(p.manualPin||p.lookupSource==='station'||Core.isHttpUrl(p.name))return;
         const saved=savedMatches(p.name);
-        if(saved.length===1&&!p.naverId&&(!Core.valid(p)||['first','other'].includes(p.lookupSource))){
-          Core.applyResolvedPlaceToTrip(trip,p.name,saved[0]);
+        const preferred=saved.length===1?saved[0]:cityMatch(trip,saved);
+        if(preferred&&!p.naverId&&(!Core.valid(p)||['first','other'].includes(p.lookupSource))){
+          Core.applyResolvedPlaceToTrip(trip,p.name,preferred);
           fillDescription(p);return;
         }
         const match=stationMatches(p.name)[0];
@@ -4686,7 +4720,19 @@ SOFTWARE.
         tab.document.body.textContent='이름이 일치하는 장소를 찾고 있어요…';
         job.then(()=>{if(!tab.closed)tab.location.replace(Core.getNaverMapUrl(p.name,p))});
       },true);
-      let placeQueue=Promise.resolve(),driveQueue=Promise.resolve();
+      let driveQueue=Promise.resolve();
+      const placeQueue=[];
+      let resolvingPlace=false;
+      async function drainPlaceQueue(){
+        if(resolvingPlace)return;
+        resolvingPlace=true;
+        try{
+          while(placeQueue.length){
+            const {run,done}=placeQueue.shift();
+            try{await run()}catch(e){console.warn(e)}finally{done()}
+          }
+        }finally{resolvingPlace=false}
+      }
       async function json(url){
         const response=await fetch(url,{headers:url.startsWith('/')?{'X-Planner':'1'}:{},signal:AbortSignal.timeout(url.startsWith('/')?21000:10000)});
         if(!response.ok)throw Error(String(response.status));
@@ -4697,17 +4743,19 @@ SOFTWARE.
         return sameNames.get(name)||savedMatches(name);
       }
       let nextLookup=Promise.resolve();
-      function lookupCandidates(value){
-        const query=value.trim();
-        if(!query)return Promise.resolve([]);
-        const local=stationMatches(query).concat(savedMatches(query));
-        if(local.length)return Promise.resolve(local);
-        const point=Core.parseNaverLocationInput(query);
-        if(Core.valid(point))return Promise.resolve([point]);
-        if(Core.isHttpUrl(query)||/^[\d.,\s-]+$/.test(query))return Promise.resolve([]);
-        if(placeResults.has(query))return placeResults.get(query);
-        const request=nextLookup.then(async()=>{
-          const items=await json('https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=kr&accept-language=ko&q='+encodeURIComponent(query));
+      async function photonSearch(query){
+        const data=await json('https://photon.komoot.io/api/?bbox=124,33,132,39&limit=10&q='+encodeURIComponent(query));
+        const rows=[];
+        for(const feature of data.features||[]){
+          const props=feature.properties;
+          if(props?.countrycode!=='KR'||!props.name||feature.geometry?.type!=='Point')continue;
+          const [lon,lat]=feature.geometry.coordinates;
+          const display_name=[props.name,props.housenumber,props.street,props.locality,props.district,props.city,props.state].filter(Boolean).join(', ');
+          rows.push({lat,lon,display_name,type:props.osm_value,class:props.osm_key});
+        }
+        return rows;
+      }
+      function placeOptions(items,query){
           const options=[];
           const wantRail=/[가-힣0-9]역$/.test(query)&&!/(지역|구역|해역|광역)$/.test(query);
           for(const item of items){
@@ -4730,9 +4778,32 @@ SOFTWARE.
               result.address=address;
               if(items.length>1)result.mapQuery=result.resolvedName+' '+address;
             }
+            result.importance=Number(item.importance)||0;
+            result.transit=['station','bus_stop','subway_entrance','platform','stop_position','halt'].includes(item.type);
             options.push(result);
           }
-          const exact=options.filter(v=>placeKey(v.resolvedName)===placeKey(query));
+          return options;
+      }
+      function lookupCandidates(value){
+        const query=value.trim();
+        if(!query)return Promise.resolve([]);
+        const local=stationMatches(query).concat(savedMatches(query));
+        if(local.length)return Promise.resolve(local);
+        const point=Core.parseNaverLocationInput(query);
+        if(Core.valid(point))return Promise.resolve([point]);
+        if(Core.isHttpUrl(query)||/^[\d.,\s-]+$/.test(query))return Promise.resolve([]);
+        if(placeResults.has(query))return placeResults.get(query);
+        const request=nextLookup.then(async()=>{
+          const items=await json('https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=kr&accept-language=ko&q='+encodeURIComponent(query)).catch(()=>null);
+          let options=placeOptions(items||[],query);
+          if(!options.some(v=>matchesPlace(query,v))&&!options.some(v=>v.station)){
+            try{
+              const more=placeOptions(await photonSearch(query),query);
+              if(more.some(v=>matchesPlace(query,v))||!options.length)options=more;
+            }catch{if(!items)throw Error('검색 연결 실패')}
+          }
+          const fullName=options.filter(v=>placeKey(v.resolvedName)===placeKey(query));
+          const exact=fullName.length?fullName:options.filter(v=>matchesPlace(query,v));
           const unique=new Map();
           for(const v of exact.length?exact:options){
             const id=[placeKey(v.resolvedName),v.lat,v.lng].join('|');
@@ -4752,7 +4823,17 @@ SOFTWARE.
         return request;
       }
 
-      async function resolveLocationQuery(raw,fallback='',address=false){
+      function suggestedPlace(trip,choices){
+        if(choices.length===1)return choices[0];
+        if(!trip||choices.length<2)return null;
+        const places=choices.filter(v=>!v.transit);
+        const local=cityMatch(trip,choices);
+        if(local)return local;
+        const [first,...others]=places;
+        if(!first||!(first.importance>=0.2))return null;
+        return others.every(v=>first.importance-v.importance>=0.15)?first:null;
+      }
+      async function resolveLocationQuery(raw,fallback='',address=false,trip=null){
         const station=stationMatches(raw)[0];
         if(station)return station;
         const point=Core.parseNaverLocationInput(raw);
@@ -4765,9 +4846,13 @@ SOFTWARE.
             if(Core.valid(first)&&placeKey(first.resolvedName)===placeKey(q))return first;
           }
           const choices=await lookupCandidates(q);
-          const only=choices.length===1&&choices[0];
-          return only&&(address||only.station||placeKey(only.resolvedName)===placeKey(q))?only:null;
-        }catch{return null}
+          const only=suggestedPlace(trip,choices);
+          if(!only||!(address||only.station||matchesPlace(q,only)))return null;
+          return choices.length>1?{...only,suggested:true}:only;
+        }catch(error){
+          if(trip)throw error;
+          return null;
+        }
       }
       function fillDescription(p){
         if(p.description&&p.description!==p.autoDescription)return;
@@ -4787,6 +4872,13 @@ SOFTWARE.
         if(!editingPlaceId)renderPlacesPanel();
         renderRouteSection();
       }
+      const failedPlaceKeys=new Set();
+      window.addEventListener('online',()=>{
+        if(!failedPlaceKeys.size)return;
+        for(const key of failedPlaceKeys)attemptedGeocodeKeys.delete(key);
+        failedPlaceKeys.clear();
+        if(isUnlocked)autoResolveTripPlaces(getActiveTrip());
+      });
       function autoResolveTripPlaces(trip){
         if(!trip)return;
         for(const p of trip.places){
@@ -4797,25 +4889,31 @@ SOFTWARE.
 
           if(Core.isHttpUrl(name)&&!Core.parseNaverLocationInput(name))continue;
           
-          placeQueue=placeQueue.then(async()=>{
+          const run=async()=>{
             if(trip!==getActiveTrip()||!trip.places.includes(p)||name!==p.name||p.manualPin)return;
             attemptedGeocodeKeys.add(key);
-            const result=await resolveLocationQuery(name,q);
+            let result;
+            try{result=await resolveLocationQuery(name,q,false,trip)}
+            catch{failedPlaceKeys.add(key);return}
             if(!state.trips.includes(trip)||!trip.places.includes(p)||name!==p.name||p.manualPin)return;
             if(result&&(!Core.valid(p)||recheck&&p.lookupSource==="other")&&Core.applyResolvedPlaceToTrip(trip,name,result)){
-              if(p.lookupSource==='other')p.lookupSource='exact';
+              if(p.lookupSource==='other')p.lookupSource=result.suggested?'first':'exact';
               delete p.preferFirst;
             }
             fillDescription(p);
             if(result&&isUnlocked)scheduleSave();else persistLocal(false);
-            refreshPlaces(trip);
-            await new Promise(r=>setTimeout(r,1050));
-          }).catch(console.warn).finally(()=>{
-            pendingPlaces.delete(p);
+
+          };
+          const job=new Promise(done=>placeQueue.unshift({run,done})).finally(()=>{
+            if(pendingPlaces.get(p)===job){
+              pendingPlaces.delete(p);
+              if(trip.places.includes(p)&&p.name===name)refreshPlaces(trip);
+            }
             if(name!==p.name||trip!==getActiveTrip())autoResolveTripPlaces(getActiveTrip());
           });
-          pendingPlaces.set(p,placeQueue);
+          pendingPlaces.set(p,job);
         }
+        drainPlaceQueue();
       }
       async function fetchLeg(leg){
         if(leg.from.lat===leg.to.lat&&leg.from.lng===leg.to.lng)return {seconds:0,label:'동일 위치 · 0분'};
@@ -5027,7 +5125,7 @@ SOFTWARE.
 
         const used=new Set(Object.values(trip.cells||{}).map(c=>String(c.place||'').trim().toLowerCase()));
         const scheduled=new Set(places.filter(p=>used.has(p.name.trim().toLowerCase())).map(p=>p.id));
-        const missing=places.filter(p=>!locationConfirmed(p));
+        const missing=places.filter(p=>!locationConfirmed(p)&&!pendingPlaces.has(p));
         const onRoute=missing.filter(p=>scheduled.has(p.id));
         if(!missing.length)missingOnly=false;
         const groups = Core.groupPlacesByCategory(missingOnly ? missing : places);
@@ -5147,7 +5245,7 @@ SOFTWARE.
                 title="네이버 지도에서 '${escapeHtml(displayTitle)}' 열기"
               >${escapeHtml(displayTitle)}</a>
               ${displayDesc ? `<div class="place-desc" data-cat="${escapeHtml(currentCat)}">${escapeHtml(displayDesc)}</div>` : ""}
-              ${p.placeAddress ? `<div class="place-memo">${p.lookupSource==="first"?"첫 결과 · ":""}${escapeHtml(p.placeAddress)}</div>` : ""}
+              ${p.placeAddress ? `<div class="place-memo">${p.lookupSource==="first"?"자동 선택 · ":""}${escapeHtml(p.placeAddress)}</div>` : ""}
               ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
             `;
             if(!locationConfirmed(p)){
@@ -5156,6 +5254,7 @@ SOFTWARE.
               badge.textContent='위치 미확정'+(scheduled.has(p.id)?' · 일정에 포함':'')+(Core.valid(p)?' · 후보 있음':'');
               const count=branches(p.name).length;
               if(count>1)badge.textContent+=' · 동명 '+count+'곳, 수정에서 선택';
+              if(pendingPlaces.has(p))badge.textContent='위치 찾는 중…';
               card.querySelector('.place-name-link').after(badge);
             }
             grid.appendChild(card);
@@ -5441,7 +5540,7 @@ SOFTWARE.
           button.textContent='검색';button.disabled=false;
         }
         function show(query,list,ask=false){
-          const similar=list.length&&!list[0].station&&!list[0].naverId&&list[0].resolvedName&&placeKey(query)!==placeKey(list[0].resolvedName);
+          const similar=list.length&&!list[0].station&&!list[0].naverId&&list[0].resolvedName&&!matchesPlace(query,list[0]);
           if(similar||list.length>1&&!list[0].station)ask=true;
           items=list;searched=query;results.hidden=false;
           const note=document.createElement('div');
@@ -5458,10 +5557,12 @@ SOFTWARE.
             credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener noreferrer';
             credit.textContent='© OpenStreetMap';note.append(' · ',credit);
           }
+          const preferred=!field&&!similar&&!list[0]?.station?cityMatch(getActiveTrip(),list):null;
+          if(preferred)note.textContent='여행 지역과 일치해 자동 선택했어요 · '+preferred.address;
           for(const [index,item] of list.entries()){
             const label=document.createElement('label');
             const radio=document.createElement('input');
-            radio.type='radio';radio.name='placeChoice';radio.value=String(index);radio.checked=!ask&&index===0;
+            radio.type='radio';radio.name='placeChoice';radio.value=String(index);radio.checked=preferred?item===preferred:!ask&&index===0;
             const detail=document.createElement('span');
             const title=document.createElement('strong');
             title.textContent=item.resolvedName||query;
@@ -5523,7 +5624,7 @@ SOFTWARE.
         });
         if(field&&branches(input.value).length>1)show(input.value.trim(),branches(input.value),true);
         return {clear,needsChoice(){
-          if(items.length<2||placeKey(items[0].resolvedName)!==placeKey(searched)||results.querySelector('input:checked'))return false;
+          if(items.length<2||!matchesPlace(searched,items[0])||results.querySelector('input:checked'))return false;
           results.querySelector('input').focus();showToast('방문할 지점을 선택해 주세요');return true;
         },selected(){
           const checked=results.querySelector('input:checked');
