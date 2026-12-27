@@ -1255,8 +1255,9 @@
     .place-query input.field-input{flex:1;min-width:0}
     .place-query button{flex:none;font-size:13px;padding:0 12px;height:38px}
     .place-edit-form .place-query button{height:32px;padding:0 9px}
-    .place-options{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:260px;min-width:0;background:white;padding:7px}
+    .place-options{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:300px;min-width:0;background:white;padding:7px}
     .place-options-note{font-size:12px;padding:4px 8px 7px;color:var(--ink-secondary)}
+    .place-options label a{margin-left:auto;white-space:nowrap;color:#116653;text-decoration:none;background:#edf8f4;padding:7px 9px;border-radius:10px;font-size:12px}
     .place-options label{display:flex;gap:10px;align-items:center;cursor:pointer;padding:9px;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
     .place-options label:has(:checked){background:#e5f6f1;color:#116653}
     .place-options input{accent-color:#187768;flex:none}
@@ -1801,7 +1802,7 @@
           <h2 class="section-title">
             <span>가볼 곳 · 네이버 지도</span>
           </h2>
-          <p class="section-sub">바로 추가하면 첫 결과를 사용해요. 검색을 눌러 지점을 고르거나 역 이름을 입력하세요.</p>
+          <p class="section-sub">이름이 일치하는 한 곳은 자동으로 연결해요. 같은 이름이 여러 곳이면 주소로 골라 주세요.</p>
         </div>
       </div>
 
@@ -3010,7 +3011,7 @@
           for(const cell of Object.values(trip.cells||{})){
             if(cell?.place && !Core.findRegisteredPlace(trip,cell.place))trip.places.push({id:uid("place"),name:cell.place,category:"기타"});
           }
-          for(const place of trip.places)assignStation(trip,place);
+          for(const place of trip.places)assignLocalPlace(trip,place);
         }
         renderScheduleSheet();
         renderRouteSection();
@@ -4628,8 +4629,32 @@ SOFTWARE.
         }
         return stationIndex.get(key)||[];
       }
-      function assignStation(trip,p){
+      const placeKey=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+      const naverPlaces=[
+        ['산골막국수','1191034511',37.5669432,126.9973241,'서울 중구 을지로4가','한식'],
+        ['산골막국수','1112896101',37.5208258,126.8440661,'서울 양천구 신월동','막국수'],
+        ['산골막국수','35886609',37.330063,127.9448164,'강원 원주시 명륜2동','막국수'],
+        ['원조막국수','36003825',37.6467411,127.0222057,'서울 강북구 수유동','막국수'],
+        ['원조막국수','1426927819',37.7862006,127.756783,'강원 춘천시 동산면','막국수'],
+        ['원조막국수','15747320',37.6751965,127.7471585,'강원 홍천군 북방면','막국수'],
+        ['진미식당','11738881',37.7440323,127.0497341,'경기 의정부시 의정부동','식당'],
+        ['진미식당','19862126',37.5506119,126.9557656,'서울 마포구 공덕동','식당'],
+        ['진미식당','2053942253',37.5043577,127.0547603,'서울 강남구 대치동','식당'],
+        ['섬강막국수','11669478',37.3234559,127.8350434,'강원 원주시 문막읍','막국수'],
+        ['평래옥','19777284',37.564901,126.9903879,'서울 중구 마른내로','한식'],
+        ['낙천회관','13090639',38.2015042,128.5828822,'강원 속초시 수복로','냉면']
+      ].map(([resolvedName,naverId,lat,lng,address,type])=>({resolvedName,naverId,lat,lng,address,summary:type+' · '+address}));
+      function savedMatches(name){
+        const key=placeKey(name);
+        return naverPlaces.filter(v=>placeKey(v.resolvedName)===key);
+      }
+      function assignLocalPlace(trip,p){
         if(p.manualPin||p.lookupSource==='station'||Core.isHttpUrl(p.name))return;
+        const saved=savedMatches(p.name);
+        if(saved.length===1&&!p.naverId&&(!Core.valid(p)||['first','other'].includes(p.lookupSource))){
+          Core.applyResolvedPlaceToTrip(trip,p.name,saved[0]);
+          fillDescription(p);return;
+        }
         const match=stationMatches(p.name)[0];
         if(!match||Core.valid(p)&&p.lookupSource!=='other')return;
         Core.applyResolvedPlaceToTrip(trip,p.name,match);
@@ -4658,7 +4683,7 @@ SOFTWARE.
         const tab=window.open('about:blank','_blank');
         if(!tab){showToast('조회 중이에요. 잠시 후 다시 눌러 주세요.');return}
         tab.opener=null;
-        tab.document.body.textContent='첫 번째 장소를 찾고 있어요…';
+        tab.document.body.textContent='이름이 일치하는 장소를 찾고 있어요…';
         job.then(()=>{if(!tab.closed)tab.location.replace(Core.getNaverMapUrl(p.name,p))});
       },true);
       let placeQueue=Promise.resolve(),driveQueue=Promise.resolve();
@@ -4667,12 +4692,15 @@ SOFTWARE.
         if(!response.ok)throw Error(String(response.status));
         return response.json();
       }
-      const placeResults=new Map();
+      const placeResults=new Map(),sameNames=new Map();
+      function branches(name){
+        return sameNames.get(name)||savedMatches(name);
+      }
       let nextLookup=Promise.resolve();
       function lookupCandidates(value){
         const query=value.trim();
         if(!query)return Promise.resolve([]);
-        const local=stationMatches(query);
+        const local=stationMatches(query).concat(savedMatches(query));
         if(local.length)return Promise.resolve(local);
         const point=Core.parseNaverLocationInput(query);
         if(Core.valid(point))return Promise.resolve([point]);
@@ -4704,16 +4732,27 @@ SOFTWARE.
             }
             options.push(result);
           }
-          return options;
+          const exact=options.filter(v=>placeKey(v.resolvedName)===placeKey(query));
+          const unique=new Map();
+          for(const v of exact.length?exact:options){
+            const id=[placeKey(v.resolvedName),v.lat,v.lng].join('|');
+            if(!unique.has(id))unique.set(id,v);
+          }
+          const list=[...unique.values()];
+          if(exact.length&&list.length>1)sameNames.set(query,list);
+          return list;
         });
         nextLookup=request.catch(()=>{}).then(()=>new Promise(done=>setTimeout(done,1050)));
-        if(placeResults.size>=80)placeResults.delete(placeResults.keys().next().value);
+        if(placeResults.size>=80){
+          const oldest=placeResults.keys().next().value;
+          placeResults.delete(oldest);sameNames.delete(oldest);
+        }
         placeResults.set(query,request);
         request.catch(()=>placeResults.delete(query));
         return request;
       }
 
-      async function resolveLocationQuery(raw,fallback=''){
+      async function resolveLocationQuery(raw,fallback='',address=false){
         const station=stationMatches(raw)[0];
         if(station)return station;
         const point=Core.parseNaverLocationInput(raw);
@@ -4723,9 +4762,11 @@ SOFTWARE.
         try{
           if(localHelper){
             const first=await json('/place?q='+encodeURIComponent(q));
-            if(Core.valid(first))return first;
+            if(Core.valid(first)&&placeKey(first.resolvedName)===placeKey(q))return first;
           }
-          return (await lookupCandidates(q))[0]||null;
+          const choices=await lookupCandidates(q);
+          const only=choices.length===1&&choices[0];
+          return only&&(address||only.station||placeKey(only.resolvedName)===placeKey(q))?only:null;
         }catch{return null}
       }
       function fillDescription(p){
@@ -4751,7 +4792,8 @@ SOFTWARE.
         for(const p of trip.places){
           const name=p.name, q=getPlaceSearchQuery(trip,p);
           const key=JSON.stringify([trip.id,p.id,name,q]);
-          if(p.manualPin||Core.valid(p)||pendingPlaces.has(p)||attemptedGeocodeKeys.has(key))continue;
+          const recheck=p.lookupSource==='other'&&!p.naverId&&!Core.isHttpUrl(name);
+          if(p.manualPin||(Core.valid(p)&&!recheck)||pendingPlaces.has(p)||attemptedGeocodeKeys.has(key))continue;
 
           if(Core.isHttpUrl(name)&&!Core.parseNaverLocationInput(name))continue;
           
@@ -4760,8 +4802,8 @@ SOFTWARE.
             attemptedGeocodeKeys.add(key);
             const result=await resolveLocationQuery(name,q);
             if(!state.trips.includes(trip)||!trip.places.includes(p)||name!==p.name||p.manualPin)return;
-            if(result&&!Core.valid(p)&&Core.applyResolvedPlaceToTrip(trip,name,result)&&p.preferFirst){
-              if(p.lookupSource==='other')p.lookupSource='first';
+            if(result&&(!Core.valid(p)||recheck&&p.lookupSource==="other")&&Core.applyResolvedPlaceToTrip(trip,name,result)){
+              if(p.lookupSource==='other')p.lookupSource='exact';
               delete p.preferFirst;
             }
             fillDescription(p);
@@ -4846,7 +4888,7 @@ SOFTWARE.
 
       function locationConfirmed(p){
         if(!Core.valid(p))return false;
-        return Boolean(p.manualPin||p.naverId||['station','first'].includes(p.lookupSource)
+        return Boolean(p.manualPin||p.naverId||['station','first','exact'].includes(p.lookupSource)
           ||Core.valid(Core.parseNaverLocationInput(p.name)));
       }
 
@@ -5061,7 +5103,7 @@ SOFTWARE.
                       </div>
                       <a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
                     </div>
-                    <span id="location-help" class="location-hint">지도를 끌어 이동하고 원하는 지점을 누른 뒤 저장하세요. 주소나 좌표도 입력할 수 있어요.</span>
+                    <span id="location-help" class="location-hint">위에서 장소명을 검색해 지점을 고르면 돼요. 주소나 좌표도 사용할 수 있어요.</span>
                     ${Core.valid(p)&&!locationConfirmed(p) ? `<button class="btn btn-mint btn-sm confirm-location" type="button">이 위치로 확정하고 저장</button>` : ""}
                     <span role="status" class="location-error"></span>
                   </div>
@@ -5112,6 +5154,8 @@ SOFTWARE.
               const badge=document.createElement('span');
               badge.className='location-missing';
               badge.textContent='위치 미확정'+(scheduled.has(p.id)?' · 일정에 포함':'')+(Core.valid(p)?' · 후보 있음':'');
+              const count=branches(p.name).length;
+              if(count>1)badge.textContent+=' · 동명 '+count+'곳, 수정에서 선택';
               card.querySelector('.place-name-link').after(badge);
             }
             grid.appendChild(card);
@@ -5197,6 +5241,7 @@ SOFTWARE.
             const submit = form.querySelector('[type="submit"]');
             if(submit.disabled)return;
             const query = input.value.trim();
+            if((!input.defaultValue||form.elements.name.value!==form.elements.name.defaultValue)&&editSearch.needsChoice())return;
             let position = editSearch.selected();
             if(!position&&!query&&input.defaultValue){
               error.textContent='기존 위치를 바꾸려면 새 주소나 좌표를 입력해 주세요.';
@@ -5206,7 +5251,7 @@ SOFTWARE.
               submit.disabled=true;
               submit.textContent='조회 중…';
               error.textContent='';
-              try { position=await resolveLocationQuery(query); }
+              try { position=await resolveLocationQuery(query,'',true); }
               catch { position=null; }
               finally { submit.disabled=false;submit.textContent='저장'; }
               if(!form.isConnected||!isUnlocked||getActiveTrip()!==trip||editingPlaceId!==pid||query!==input.value.trim())return;
@@ -5344,6 +5389,29 @@ SOFTWARE.
         form.querySelector('[data-find-place]').addEventListener('click',()=>{if(!panel.hidden)toggle.click()});
       }
 
+      // Read only the links supplied in a paste event. Never insert clipboard HTML.
+      function naverClipboard(data,query){
+        const raw=data?.getData('text/html')||data?.getData('text/plain')||'';
+        if(raw.length>4000000)return [];
+        const found=new Map();
+        let start=0;
+        for(const m of raw.matchAll(/https:\/\/map\.naver\.com\/p\/directions\/-\/[\d.]+,[\d.]+,[^,\s<>"']{1,800},\d{1,20},PLACE_POI/g)){
+          const before=raw.slice(Math.max(start,m.index-5000),m.index);
+          start=m.index+m[0].length;
+          const point=Core.parseNaverLocationInput(m[0]);
+          if(!point?.resolvedName||!point.naverId||found.has(point.naverId))continue;
+          if(query&&placeKey(query)!==placeKey(point.resolvedName))continue;
+          const text=before.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');
+          const area=text.match(/((?:서울|경기|인천|강원|충[남북]|전[남북]|경[남북]|부산|대전|대구|울산|광주|세종|제주) [가-힣0-9 .-]{1,55}?) 상세주소/);
+          point.address=area?.[1]||'후보 '+(found.size+1);
+          point.summary=area?.[1]||'';
+          point.imported=true;
+          found.set(point.naverId,point);
+          if(found.size===30)break;
+        }
+        return [...found.values()];
+      }
+
       function bindPlaceSearch(form,input){
         const results=form.querySelector('.place-options');
         const button=form.querySelector('[data-find-place]');
@@ -5372,15 +5440,20 @@ SOFTWARE.
           results.replaceChildren();results.hidden=true;
           button.textContent='검색';button.disabled=false;
         }
-        function show(query,list){
+        function show(query,list,ask=false){
+          const similar=list.length&&!list[0].station&&!list[0].naverId&&list[0].resolvedName&&placeKey(query)!==placeKey(list[0].resolvedName);
+          if(similar||list.length>1&&!list[0].station)ask=true;
           items=list;searched=query;results.hidden=false;
           const note=document.createElement('div');
           note.className='place-options-note';
           note.textContent=list.length
             ? (list[0].station?'역 검색 결과':'검색 결과')+' '+list.length+'곳 · 원하는 위치를 선택하세요'
             :'일치하는 장소가 없어요. 지역명이나 도로명 주소를 넣어 보세요.';
+          if(similar)note.textContent='이름이 일치하지 않아 자동 선택하지 않았어요. 관련 결과 '+list.length+'곳';
           results.replaceChildren(note);
-          if(list[0]?.address){
+          if(list[0]?.naverId&&!list[0].station){
+            note.textContent=(list[0].imported?'네이버 지도 · 붙여넣은 후보 ':'네이버 지도 · 저장된 후보 ')+list.length+'곳'+(list.length===1?' · 자동 선택':' · 지점을 선택하세요');
+          }else if(list[0]?.address){
             const credit=document.createElement('a');
             credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener noreferrer';
             credit.textContent='© OpenStreetMap';note.append(' · ',credit);
@@ -5388,19 +5461,36 @@ SOFTWARE.
           for(const [index,item] of list.entries()){
             const label=document.createElement('label');
             const radio=document.createElement('input');
-            radio.type='radio';radio.name='placeChoice';radio.value=String(index);radio.checked=index===0;
+            radio.type='radio';radio.name='placeChoice';radio.value=String(index);radio.checked=!ask&&index===0;
             const detail=document.createElement('span');
             const title=document.createElement('strong');
             title.textContent=item.resolvedName||query;
             const summary=document.createElement('small');
             summary.textContent=item.address||item.summary||item.lat+', '+item.lng;
-            detail.append(title,summary);label.append(radio,detail);results.appendChild(label);
+            detail.append(title,summary);label.append(radio,detail);
+            if(item.naverId&&!item.station){
+              const link=document.createElement('a');
+              link.href=Core.getNaverMapUrl(query,item);link.target='_blank';link.rel='noopener noreferrer';
+              link.textContent='지도 보기 ↗';label.append(link);
+            }
+            results.appendChild(label);
+          }
+          if(!list[0]?.station&&!Core.isHttpUrl(query)){
+            const guide=document.createElement('details');
+            const summary=document.createElement('summary');
+            summary.textContent='원하는 곳이 없나요?';
+            const link=document.createElement('a');
+            link.href='https://search.naver.com/search.naver?query='+encodeURIComponent(query);
+            link.target='_blank';link.rel='noopener noreferrer';link.textContent='네이버 검색 ↗';
+            guide.style.cssText='padding:5px 9px;font-size:13px;line-height:1.65;cursor:pointer';
+            guide.append(summary,link,'에서 길찾기 링크를 포함해 결과를 복사한 뒤 장소 이름 칸에 붙여넣으세요. 링크가 복사될 때만 가져올 수 있어요.');
+            results.append(guide);
           }
           preview();
         }
         input.addEventListener('input',()=>{
           clear();
-          const query=input.value.trim(),stations=stationMatches(query);
+          const query=input.value.trim(),stations=stationMatches(query).concat(savedMatches(query));
           if(stations.length)show(query,stations);
         });
         button.addEventListener('click',async()=>{
@@ -5417,7 +5507,25 @@ SOFTWARE.
           show(query,list||[]);
           if(!list)results.firstChild.textContent='검색에 연결하지 못했어요. 잠시 후 다시 검색하세요.';
         });
-        return {clear,selected(){
+        input.addEventListener('paste',event=>{
+          const current=input.value.trim();
+          const places=naverClipboard(event.clipboardData,current);
+          if(!places.length){
+            if(current&&event.clipboardData?.getData('text/html').includes('map.naver.com/p/directions/-/')){
+              event.preventDefault();showToast('같은 이름의 장소 링크가 없어요');
+            }
+            return;
+          }
+          event.preventDefault();
+          clear();
+          input.value=current||places[0].resolvedName;
+          show(input.value,places);
+        });
+        if(field&&branches(input.value).length>1)show(input.value.trim(),branches(input.value),true);
+        return {clear,needsChoice(){
+          if(items.length<2||placeKey(items[0].resolvedName)!==placeKey(searched)||results.querySelector('input:checked'))return false;
+          results.querySelector('input').focus();showToast('방문할 지점을 선택해 주세요');return true;
+        },selected(){
           const checked=results.querySelector('input:checked');
           return checked&&input.value.trim()===searched?items[Number(checked.value)]:null;
         }};
@@ -5437,6 +5545,7 @@ SOFTWARE.
         const memo = memoInput.value.trim();
         if (!name) return;
 
+        if(addSearch.needsChoice())return;
         if(Core.findRegisteredPlace(trip,name))return showToast("이미 등록된 장소예요");
         if (!Array.isArray(trip.places)) trip.places = [];
         trip.places.push({
@@ -5453,8 +5562,7 @@ SOFTWARE.
           added.manualPin=true;
           fillDescription(added);
         }else{
-          assignStation(trip,added);
-          if(!Core.valid(added)&&!Core.isHttpUrl(name))added.preferFirst=true;
+          assignLocalPlace(trip,added);
         }
         addSearch.clear();
         nameInput.value = "";
