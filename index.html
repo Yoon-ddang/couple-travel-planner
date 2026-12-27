@@ -1140,8 +1140,13 @@
     .place-location-header a {color:#265985;font-weight:500;font-size:11.5px}
     .place-location input.field-input {min-width:0;background:white}
     .location-hint {color:var(--ink-secondary);font-size:11.5px;overflow-wrap:anywhere;line-height:1.5}
-    .confirm-location {display:flex;align-items:center;gap:5px;cursor:pointer;color:#216252}
-    [data-use-station][hidden],.confirm-location[hidden] {display:none}
+    [data-use-station][hidden]{display:none}
+    .route-location-dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:16px;padding:18px;color:var(--ink)}
+    .route-location-dialog::backdrop{background:#0006}
+    .route-location-dialog form{display:grid;gap:10px}
+    .route-location-dialog h3{margin:0;overflow-wrap:anywhere}
+    .route-location-dialog .location-error:empty{display:none}
+    .route-stop-wrap{flex-wrap:wrap}
 
     .pick-map{position:relative;border-radius:9px;overflow:hidden;background:#e9efed}
     .pick-surface{position:relative;width:100%;height:252px;cursor:crosshair;touch-action:none;user-select:none;overflow:hidden}
@@ -2565,7 +2570,7 @@
       let activeDragScroll = null;
       let suppressNextCellClick = false;
       let editingPlaceId = null;
-      let displayedTripId=null, missingOnly=false;
+      let displayedTripId=null;
 
       const attemptedGeocodeKeys = new Set();
 
@@ -3004,7 +3009,7 @@
         applyDeferred();
         const trip = getActiveTrip();
         if(displayedTripId!==trip?.id){
-          displayedTripId=trip?.id;missingOnly=false;editingPlaceId=null;
+          displayedTripId=trip?.id;editingPlaceId=null;
         }
         if(trip){
           trip.places ||= [];
@@ -4847,7 +4852,7 @@ SOFTWARE.
           }
           const choices=await lookupCandidates(q);
           const only=suggestedPlace(trip,choices);
-          if(!only||!(address||only.station||matchesPlace(q,only)))return null;
+          if(!only||!(choices.length===1||address||only.station||matchesPlace(q,only)))return null;
           return choices.length>1?{...only,suggested:true}:only;
         }catch(error){
           if(trip)throw error;
@@ -4939,7 +4944,7 @@ SOFTWARE.
         routeSection.querySelectorAll('[data-total]').forEach(el=>{
           const day=routes.find(d=>String(d.dayId)===el.dataset.total);
           if(!day||day.stops.length<2)return;
-          const legs=Core.getRouteLegPairs(day.stops);
+          const legs=confirmedLegs(trip,day.stops);
           const complete=legs.length===day.stops.length-1&&legs.every(l=>secondsCache.has(l.key));
           const sum=complete?legs.reduce((s,l)=>s+secondsCache.get(l.key),0):0;
           el.textContent=complete?'운전 합계 '+(Core.formatDurationKo(sum)||'0분'):'';
@@ -4947,7 +4952,7 @@ SOFTWARE.
       }
       function loadMissingLegDurations(trip){
         updateTotals(trip);
-        for(const day of Core.buildTripRoutes(trip))for(const leg of Core.getRouteLegPairs(day.stops)){
+        for(const day of Core.buildTripRoutes(trip))for(const leg of confirmedLegs(trip,day.stops)){
           if(legDurationCache.has(leg.key)||pendingLegKeys.has(leg.key))continue;
           pendingLegKeys.add(leg.key);
           driveQueue=driveQueue.then(async()=>{
@@ -4990,32 +4995,109 @@ SOFTWARE.
           ||Core.valid(Core.parseNaverLocationInput(p.name)));
       }
 
-      function diagram(days){
+      function confirmedStop(trip,stop){
+        return locationConfirmed(Core.findRegisteredPlace(trip,stop.place));
+      }
+      function confirmedLegs(trip,stops){
+        return Core.getRouteLegPairs(stops).filter(({index})=>
+          confirmedStop(trip,stops[index])&&confirmedStop(trip,stops[index+1]));
+      }
+
+      function diagram(trip,days){
         const all=days.flatMap(d=>d.stops);
-        if(all.length<2||!all.every(Core.valid))return '';
+        if(!all.length)return '';
+        const known=all.filter(stop=>confirmedStop(trip,stop));
         const coords=new Map(), palette=['#177e76','#b54e70','#5c61b2','#a96720'];
         const key=p=>p.lng+','+p.lat;
-        for(const p of all)if(!coords.has(key(p)))coords.set(key(p),{x:+p.lng,y:-Math.asinh(Math.tan(p.lat*Math.PI/180))*180/Math.PI,n:coords.size+1,stop:p});
+        for(const p of known)if(!coords.has(key(p)))coords.set(key(p),{x:+p.lng,y:-Math.asinh(Math.tan(p.lat*Math.PI/180))*180/Math.PI,n:coords.size+1,stop:p});
         const pts=[...coords.values()];
-        if(pts.length<2||pts.length>35)return '';
+
         const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
-        const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
-        const scale=Math.min(410/w,202/h);
-        if(!Number.isFinite(scale))return '';
-        const centerX=Math.min(...xs)+w/2,centerY=Math.min(...ys)+h/2;
+        const w=pts.length?Math.max(...xs)-Math.min(...xs):0;
+        const h=pts.length?Math.max(...ys)-Math.min(...ys):0;
+        const scale=pts.length<2?22000:Math.min(410/w,202/h,220000);
+        const centerX=pts.length?Math.min(...xs)+w/2:0;
+        const centerY=pts.length?Math.min(...ys)+h/2:0;
         for(const p of pts){
           p.x=235+(p.x-centerX)*scale;
           p.y=125+(p.y-centerY)*scale;
         }
-        const trip=getActiveTrip();
-        const confirmed=all.every(stop=>locationConfirmed(Core.findRegisteredPlace(trip,stop.place)));
-        const separate=confirmed&&pts.every((p,i)=>pts.slice(i+1).every(q=>Math.hypot(p.x-q.x,p.y-q.y)>32));
-        const pos=p=>coords.get(key(p));
-        const rows=days.map((d,i)=>`<div class="journey-row" style="--line:${palette[i%4]}"><b>${escapeHtml(d.dayLabel)}</b><div>${d.stops.map(p=>`<a href="${escapeHtml(p.mapUrl)}" target="_blank" rel="noopener noreferrer"><i>${pos(p).n}</i>${escapeHtml(p.displayName)}</a>`).join(' <span>→</span> ')}</div></div>`).join('');
-        const paths=days.map((d,i)=>`<polyline points="${d.stops.map(p=>pos(p).x+','+pos(p).y).join(' ')}" fill="none" stroke="${palette[i%4]}" stroke-width="3" stroke-dasharray="7 4" />`).join('');
+        const hasMap=pts.length>0;
+        const pos=p=>confirmedStop(trip,p)?coords.get(key(p)):undefined;
+        const rows=days.map((d,i)=>`<div class="journey-row" style="--line:${palette[i%4]}"><b>${escapeHtml(d.dayLabel)}</b><div>${d.stops.map(p=>`<a href="${escapeHtml(p.mapUrl)}" target="_blank" rel="noopener noreferrer">${pos(p)?'<i>'+pos(p).n+'</i>':''}${escapeHtml(p.displayName)}</a>`).join(' <span>→</span> ')}</div></div>`).join('');
+        const paths=days.flatMap((day,i)=>day.stops.slice(1).map((stop,j)=>{
+          const from=pos(day.stops[j]), to=pos(stop);
+          if(!from||!to||from===to)return '';
+          return `<polyline points="${from.x},${from.y} ${to.x},${to.y}" fill="none" stroke="${palette[i%4]}" stroke-width="3" stroke-dasharray="7 4" />`;
+        })).join('');
         const dots=pts.map(p=>`<a href="${escapeHtml(p.stop.mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${p.n}번 ${escapeHtml(p.stop.displayName)} 네이버 지도"><g transform="translate(${p.x} ${p.y})"><circle r="14" fill="#24464e" stroke="white" stroke-width="2"/><text y="5" text-anchor="middle" fill="white" font-size="14" font-weight="700">${p.n}</text><rect x="-19" y="-19" width="38" height="38" fill="transparent"/></g></a>`).join('');
-        return `<div class="journey">${separate?`<div class="journey-map">${mapTiles(centerX,centerY,scale)}<svg viewBox="0 0 470 250" role="group" aria-label="전체 여행 위치도. 번호를 누르면 네이버 지도가 열려요.">${paths}${dots}</svg><a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>`:''}<div><strong>전체 여행 동선</strong><p>${separate?'점선은 방문 순서만 연결해요. 실제 도로와 다를 수 있어요.':'방문 순서예요. 위치가 미확정이거나 점이 겹치면 위치도를 생략해요.'} 같은 번호는 같은 위치예요.</p>${rows}</div></div>`;
+        return `<div class="journey">${hasMap?`<div class="journey-map">${mapTiles(centerX,centerY,scale)}<svg viewBox="0 0 470 250" role="group" aria-label="전체 여행 위치도. 번호를 누르면 네이버 지도가 열려요.">${paths}${dots}</svg><a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>`:''}<div><strong>전체 여행 동선</strong><p>${known.length===all.length?'점선은 방문 순서만 연결해요. 실제 도로와 다를 수 있어요.':hasMap?'확인된 위치만 지도에 표시해요.':'장소 위치가 확인되면 지도가 표시돼요.'}</p>${rows}</div></div>`;
       }
+
+      function openRouteLocation(trip,place){
+        const dialog=document.createElement('dialog');
+        dialog.className='route-location-dialog';
+        dialog.setAttribute('aria-labelledby','route-location-title');
+        dialog.innerHTML=`<form>
+          <h3 id="route-location-title">위치 확정</h3>
+          <div class="place-query">
+            <input class="field-input" aria-label="장소명, 주소 또는 좌표" required autocomplete="off">
+            <button type="button" class="btn btn-soft" data-find-place>검색</button>
+          </div>
+          <div class="place-options" hidden></div>
+          <p role="status" class="location-error"></p>
+          <div class="place-edit-footer">
+            <button type="button" class="mini-btn cancel">취소</button>
+            <button type="submit" class="mini-btn save">위치 저장</button>
+          </div>
+        </form>`;
+        const form=dialog.querySelector('form');
+        const input=form.querySelector('input');
+        const name=place.name;
+        input.value=getPlaceSearchQuery(trip,place)||name;
+        dialog.querySelector('h3').textContent='위치 확정 · '+Core.getPlaceDisplayName(name,place.memo);
+        document.body.append(dialog);
+        const search=bindPlaceSearch(form,input,false);
+        const options=branches(name);
+        if(options.length)search.show(input.value,options,options.length>1);
+        else if(Core.valid(place))search.show(input.value,[place]);
+        else if(!Core.isHttpUrl(input.value))form.querySelector('[data-find-place]').click();
+        dialog.addEventListener('close',()=>dialog.remove());
+        form.querySelector('.cancel').onclick=()=>dialog.close();
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          if(search.needsChoice())return;
+          const submit=form.querySelector('[type=submit]');
+          if(submit.disabled)return;
+          const query=input.value.trim();
+          submit.disabled=true;
+          const result=search.selected()||await resolveLocationQuery(query,'',true);
+          submit.disabled=false;
+          if(!dialog.open||query!==input.value.trim())return;
+          if(!isUnlocked||trip!==getActiveTrip()||!trip.places.includes(place)||place.name!==name){
+            dialog.close();return;
+          }
+          if(!Core.valid(result)){
+            form.querySelector('[role=status]').textContent='검색 결과에서 지점을 고르거나 주소·좌표를 입력해 주세요.';
+            return;
+          }
+          Core.applyResolvedPlaceToTrip(trip,name,result);
+          place.manualPin=true;
+          fillDescription(place);
+          dialog.close();
+          scheduleSave();
+          renderTripContent();
+        };
+        dialog.showModal();
+      }
+
+
+      routeSection.addEventListener('click',event=>{
+        const button=event.target.closest('[data-route-location]');
+        const trip=getActiveTrip();
+        const place=button&&trip?.places.find(p=>p.id===button.dataset.routeLocation);
+        if(place)openRouteLocation(trip,place);
+      });
 
       function renderRouteSection() {
         const trip = getActiveTrip();
@@ -5040,11 +5122,13 @@ SOFTWARE.
           return;
         }
 
+        const confirmed=stop=>confirmedStop(trip,stop);
         const blocksHtml = daysWithStops.map((dayRoute) => {
           const legByIndex = new Map(
-            Core.getRouteLegPairs(dayRoute.stops).map((leg) => [leg.index, leg])
+            confirmedLegs(trip,dayRoute.stops).map(leg=>[leg.index,leg])
           );
           const flowHtml = dayRoute.stops.map((stop, idx) => {
+            const place=Core.findRegisteredPlace(trip,stop.place);
             let connectorHtml = "";
             if (idx < dayRoute.stops.length - 1) {
               const leg = legByIndex.get(idx);
@@ -5070,18 +5154,19 @@ SOFTWARE.
                   <span class="route-stop-name">${escapeHtml(stop.displayName)}</span>
                   <span class="place-cat place-cat-sm" data-cat="${escapeHtml(stop.category)}">${escapeHtml(stop.category)}</span>
                 </a>
+                ${place&&!confirmed(stop)?(pendingPlaces.has(place)?'<small>위치 찾는 중…</small>':`<button type="button" class="btn btn-soft btn-sm" data-route-location="${escapeHtml(place.id)}" aria-label="${escapeHtml(stop.displayName)} 위치 확정">위치 확정</button>`):''}
               </span>
               ${connectorHtml}
             `;
           }).join("");
 
           const links=[];
-          if(dayRoute.stops.every(Core.valid)){
+          if(dayRoute.stops.every(confirmed)){
             for(let i=0;i<dayRoute.stops.length-1;i+=6){
               const part=dayRoute.stops.slice(i,i+7);
               links.push('<a target="_blank" rel="noopener noreferrer" class="btn btn-mint btn-sm" href="'+escapeHtml(Core.buildMultiWaypointNaverUrl(part))+'">'+(i+1)+'–'+(i+part.length)+' 길찾기 ↗</a>');
             }
-          }else links.push('<small>가볼 곳에서 빠진 위치를 입력해 주세요</small>');
+          }else links.push('<small>동선에서 빠진 위치를 확정해 주세요</small>');
           const naverAllBtnHtml=links.join(" ");
 
       return `
@@ -5106,7 +5191,7 @@ SOFTWARE.
             </div>
           </div>
           <button class="btn btn-soft btn-sm" type="button" data-retry-duration hidden>이동시간 다시 조회</button>
-          ${diagram(daysWithStops)}
+          ${diagram(trip,daysWithStops)}
           <div class="route-day-list">${blocksHtml}</div>
         `;
 
@@ -5123,12 +5208,7 @@ SOFTWARE.
           return;
         }
 
-        const used=new Set(Object.values(trip.cells||{}).map(c=>String(c.place||'').trim().toLowerCase()));
-        const scheduled=new Set(places.filter(p=>used.has(p.name.trim().toLowerCase())).map(p=>p.id));
-        const missing=places.filter(p=>!locationConfirmed(p)&&!pendingPlaces.has(p));
-        const onRoute=missing.filter(p=>scheduled.has(p.id));
-        if(!missing.length)missingOnly=false;
-        const groups = Core.groupPlacesByCategory(missingOnly ? missing : places);
+        const groups = Core.groupPlacesByCategory(places);
         const groupList = document.createElement("div");
         groupList.className = "place-group-list";
 
@@ -5202,7 +5282,6 @@ SOFTWARE.
                       <a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
                     </div>
                     <span id="location-help" class="location-hint">위에서 장소명을 검색해 지점을 고르면 돼요. 주소나 좌표도 사용할 수 있어요.</span>
-                    ${Core.valid(p)&&!locationConfirmed(p) ? `<button class="btn btn-mint btn-sm confirm-location" type="button">이 위치로 확정하고 저장</button>` : ""}
                     <span role="status" class="location-error"></span>
                   </div>
                   <div class="place-edit-footer">
@@ -5248,13 +5327,10 @@ SOFTWARE.
               ${p.placeAddress ? `<div class="place-memo">${p.lookupSource==="first"?"자동 선택 · ":""}${escapeHtml(p.placeAddress)}</div>` : ""}
               ${displayMemo ? `<div class="place-memo">${escapeHtml(displayMemo)}</div>` : ""}
             `;
-            if(!locationConfirmed(p)){
+            if(pendingPlaces.has(p)&&!locationConfirmed(p)){
               const badge=document.createElement('span');
               badge.className='location-missing';
-              badge.textContent='위치 미확정'+(scheduled.has(p.id)?' · 일정에 포함':'')+(Core.valid(p)?' · 후보 있음':'');
-              const count=branches(p.name).length;
-              if(count>1)badge.textContent+=' · 동명 '+count+'곳, 수정에서 선택';
-              if(pendingPlaces.has(p))badge.textContent='위치 찾는 중…';
+              badge.textContent='위치 찾는 중…';
               card.querySelector('.place-name-link').after(badge);
             }
             grid.appendChild(card);
@@ -5265,18 +5341,6 @@ SOFTWARE.
         });
 
         placesList.innerHTML = "";
-        if(missing.length){
-          const info=document.createElement('div');
-          info.className='location-summary';
-          info.textContent='위치 미확정 '+missing.length+'곳 · 일정에 포함된 미확정 '+onRoute.length+'곳';
-          const filter=document.createElement('button');
-          filter.type='button';filter.className='btn btn-soft btn-sm';
-          filter.textContent=missingOnly?'전체 보기':'미확정만 보기';
-          filter.disabled=!!editingPlaceId;
-          filter.onclick=()=>{missingOnly=!missingOnly;renderPlacesPanel()};
-          info.appendChild(filter);
-          placesList.appendChild(info);
-        }
         placesList.appendChild(groupList);
 
         placesList.querySelectorAll("[data-edit-place-cat]").forEach((sel) => {
@@ -5320,17 +5384,9 @@ SOFTWARE.
             };
           }
           bindLocationMap(form,trip);
-          const accept=form.querySelector('.confirm-location');
-          let confirmCandidate=false;
-          if(accept)accept.addEventListener('click',()=>{
-            confirmCandidate=true;
-            form.requestSubmit();
-            confirmCandidate=false;
-          });
           locationField.addEventListener('input',()=>{
             editSearch.clear();
             form.querySelector('.location-error').textContent='';
-            if(accept)accept.hidden=locationField.value.trim()!==locationField.defaultValue;
           });
           form.addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -5370,12 +5426,11 @@ SOFTWARE.
             const payload = renamed && descUnchanged
               ? { name, category, memo }
               : { name, category, memo, description: rawDesc };
-            if(!position&&confirmCandidate&&renamed)position=Core.parseNaverLocationInput(query);
             if (Core.updatePlace(trip, pid, payload)) { 
               if(position){
                 Core.applyResolvedPlaceToTrip(trip,name,position);
                 prevPlace.manualPin=true;
-              }else if(confirmCandidate&&Core.valid(prevPlace))prevPlace.manualPin=true;
+              }
               if(!descUnchanged)delete prevPlace.autoDescription;
               fillDescription(prevPlace);
               editingPlaceId = null;
@@ -5511,7 +5566,7 @@ SOFTWARE.
         return [...found.values()];
       }
 
-      function bindPlaceSearch(form,input){
+      function bindPlaceSearch(form,input,preferTrip=!form.elements.namedItem("location")){
         const results=form.querySelector('.place-options');
         const button=form.querySelector('[data-find-place]');
         let serial=0,items=[],searched='';
@@ -5523,8 +5578,6 @@ SOFTWARE.
           const choice=checked&&items[Number(checked.value)];
           if(!choice)return;
           field.value=choice.lat+', '+choice.lng;previewing=true;
-          const confirm=form.querySelector('.confirm-location');
-          if(confirm)confirm.hidden=true;
           form.querySelector('.location-error').textContent='';
         }
         results.addEventListener('change',preview);
@@ -5532,8 +5585,6 @@ SOFTWARE.
         function clear(){
           if(previewing){
             field.value=field.defaultValue;previewing=false;
-            const confirm=form.querySelector('.confirm-location');
-            if(confirm)confirm.hidden=false;
           }
           serial++;items=[];searched='';
           results.replaceChildren();results.hidden=true;
@@ -5541,14 +5592,14 @@ SOFTWARE.
         }
         function show(query,list,ask=false){
           const similar=list.length&&!list[0].station&&!list[0].naverId&&list[0].resolvedName&&!matchesPlace(query,list[0]);
-          if(similar||list.length>1&&!list[0].station)ask=true;
+          if(list.length>1&&!list[0].station)ask=true;
           items=list;searched=query;results.hidden=false;
           const note=document.createElement('div');
           note.className='place-options-note';
           note.textContent=list.length
             ? (list[0].station?'역 검색 결과':'검색 결과')+' '+list.length+'곳 · 원하는 위치를 선택하세요'
             :'일치하는 장소가 없어요. 지역명이나 도로명 주소를 넣어 보세요.';
-          if(similar)note.textContent='이름이 일치하지 않아 자동 선택하지 않았어요. 관련 결과 '+list.length+'곳';
+          if(similar)note.textContent=list.length===1?'검색 결과 1곳 · '+list[0].resolvedName:'비슷한 이름 '+list.length+'곳 · 지점을 선택하세요';
           results.replaceChildren(note);
           if(list[0]?.naverId&&!list[0].station){
             note.textContent=(list[0].imported?'네이버 지도 · 붙여넣은 후보 ':'네이버 지도 · 저장된 후보 ')+list.length+'곳'+(list.length===1?' · 자동 선택':' · 지점을 선택하세요');
@@ -5557,7 +5608,7 @@ SOFTWARE.
             credit.href='https://www.openstreetmap.org/copyright';credit.target='_blank';credit.rel='noopener noreferrer';
             credit.textContent='© OpenStreetMap';note.append(' · ',credit);
           }
-          const preferred=!field&&!similar&&!list[0]?.station?cityMatch(getActiveTrip(),list):null;
+          const preferred=preferTrip&&!similar&&!list[0]?.station?cityMatch(getActiveTrip(),list):null;
           if(preferred)note.textContent='여행 지역과 일치해 자동 선택했어요 · '+preferred.address;
           for(const [index,item] of list.entries()){
             const label=document.createElement('label');
@@ -5623,7 +5674,7 @@ SOFTWARE.
           show(input.value,places);
         });
         if(field&&branches(input.value).length>1)show(input.value.trim(),branches(input.value),true);
-        return {clear,needsChoice(){
+        return {clear,show,needsChoice(){
           if(items.length<2||!matchesPlace(searched,items[0])||results.querySelector('input:checked'))return false;
           results.querySelector('input').focus();showToast('방문할 지점을 선택해 주세요');return true;
         },selected(){
