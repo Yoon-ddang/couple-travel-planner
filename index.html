@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -1640,7 +1641,19 @@
         padding: 0 !important;
       }
     }
-  </style>
+  .slot-summary{font-size:11px;line-height:1.45;color:#576a74;white-space:normal;overflow-wrap:anywhere;margin-top:3px}
+.slot-summary:empty{display:none}
+.lookup-note,.journey p{font-size:12px;color:#576a74;margin:8px 0 12px}
+.journey{display:flex;align-items:center;gap:22px;background:#f4f9f8;border:1px solid #dcebe8;border-radius:16px;padding:18px;color:#26444a;margin:14px 0}
+.journey svg{width:45%;background:radial-gradient(#ccdfda 1px,transparent 1px) 0 0/16px 16px;border-radius:12px;flex:none}
+.journey-row{line-height:2;font-size:13px;margin-top:10px}
+.journey-row b,.journey-row span{color:var(--line)}
+.journey-row a{display:inline-block;color:#27444b;text-decoration:none;overflow-wrap:anywhere;max-width:100%}
+.journey-row i{display:inline-block;border-radius:50%;background:var(--line);color:white;font:600 11px/20px sans-serif;text-align:center;width:20px;margin-right:5px}
+.route-leg-duration{text-decoration:underline;text-underline-offset:3px}
+.route-day-title,.route-day-title-left,.route-stop-wrap{flex-wrap:wrap}
+@media(max-width:740px){.journey{flex-direction:column;align-items:stretch;gap:10px;padding:12px}.journey svg{width:100%}.route-stop-wrap{max-width:100%}}
+</style>
 </head>
 <body>
 
@@ -1981,7 +1994,9 @@
         return /^https?:\/\//i.test(String(value || "").trim());
       }
 
-      function getNaverMapUrl(placeOrUrl) {
+      function getNaverMapUrl(placeOrUrl,p) {
+        if (/^\d+$/.test(p?.naverId)) return 'https://map.naver.com/p/entry/place/'+p.naverId;
+        if (valid(p) && !isHttpUrl(placeOrUrl)) return 'https://map.naver.com/p/directions/-/'+formatNaverPoint({...p,displayName:p.resolvedName||p.name})+'/-/car';
         const trimmed = String(placeOrUrl || "").trim();
         if (!trimmed) return "";
         if (isHttpUrl(trimmed)) return trimmed;
@@ -2022,7 +2037,19 @@
           const second = Number(latLngMatch[2]);
           if (Number.isFinite(first) && Number.isFinite(second)) {
             const isLngFirst = Math.abs(first) > 90 && Math.abs(second) <= 90;
-            return { lat: isLngFirst ? second : first, lng: isLngFirst ? first : second, resolvedName: "" };
+            const pt={ lat: isLngFirst ? second : first, lng: isLngFirst ? first : second, resolvedName: "" }; return valid(pt)?pt:null;
+          }
+        }
+
+        if (/^https?:\/\/(?:map|m\.map)\.naver\.com\//i.test(trimmed)) {
+          const u=new URL(trimmed);
+          const point={lat:parseFiniteNumber(u.searchParams.get('lat')),lng:parseFiniteNumber(u.searchParams.get('lng'))};
+          if(valid(point))return {...point,naverId:u.pathname.match(/\/place\/(\d+)/)?.[1]||''};
+          const m=u.pathname.match(/\/directions\/(?:-\/)?([\d.]+),([\d.]+),([^,/]*),([0-9]*)/);
+          if(m){
+            const pt={lng:+m[1]/6378137*180/Math.PI,lat:Math.atan(Math.sinh(+m[2]/6378137))*180/Math.PI,naverId:m[4]};
+            try{pt.resolvedName=decodeURIComponent(m[3])}catch{}
+            if(valid(pt))return pt;
           }
         }
 
@@ -2047,24 +2074,21 @@
         return Number.isFinite(n) ? n : null;
       }
 
-      function formatNaverPoint(stop) {
-        const lngTok = encodeNaverCoord(stop.lng);
-        const latTok = encodeNaverCoord(stop.lat);
-        const label = encodeURIComponent(String(stop.displayName || stop.place || "").trim());
-        return `${lngTok},${latTok},${label},,`;
+      function valid(p){
+        return !!p && parseFiniteNumber(p.lat)!==null && parseFiniteNumber(p.lng)!==null &&
+          Math.abs(p.lat)<=85.051129 && Math.abs(p.lng)<=180;
       }
-
-      function buildMultiWaypointNaverUrl(stops) {
-        if (!Array.isArray(stops)) return "";
-        const valid = stops.filter(
-          (s) => s && parseFiniteNumber(s.lat) !== null && parseFiniteNumber(s.lng) !== null
-        );
-        if (valid.length < 2) return "";
-        const startSeg = formatNaverPoint(valid[0]);
-        const goalSeg = formatNaverPoint(valid[valid.length - 1]);
-        const middle = valid.slice(1, -1).slice(0, 5);
-        const wpSeg = middle.length > 0 ? middle.map(formatNaverPoint).join(":") : "-";
-        return `https://map.naver.com/p/directions/${startSeg}/${goalSeg}/${wpSeg}/car`;
+      function formatNaverPoint(stop){
+        const x=6378137*stop.lng*Math.PI/180;
+        const y=6378137*Math.asinh(Math.tan(stop.lat*Math.PI/180));
+        const name=encodeURIComponent(stop.resolvedName||stop.displayName||stop.place||"");
+        const poi=/^\d+$/.test(stop.naverId)?stop.naverId+',PLACE_POI':',';
+        return [x,y,name,poi].join(',');
+      }
+      function buildMultiWaypointNaverUrl(stops){
+        if(!Array.isArray(stops)||stops.length<2||stops.length>7||!stops.every(valid))return "";
+        const pts=stops.map(formatNaverPoint);
+        return 'https://map.naver.com/p/directions/'+pts[0]+'/'+pts.at(-1)+'/'+(pts.slice(1,-1).join(':')||'-')+'/car';
       }
 
       function findRegisteredPlace(trip, placeInput) {
@@ -2092,7 +2116,7 @@
               name: p.name,
               displayName: getPlaceDisplayName(p.name, visibleMemo),
               category: p.category || DEFAULT_CATEGORY,
-              memo: visibleMemo
+              memo: visibleMemo, description:p.description
             };
           })
           .filter((item) => {
@@ -2168,7 +2192,8 @@
           });
           delete target.lat;
           delete target.lng;
-          delete target.resolvedName;
+          delete target.resolvedName; 
+          for(const field of ["manualPin","naverId","autoDescription","summary","lookupSource"])delete target[field];
         }
 
         target.name = nextName;
@@ -2249,18 +2274,7 @@
         return legs;
       }
 
-      function estimateFallbackDriveSeconds(from, to) {
-        const toRad = (deg) => (deg * Math.PI) / 180;
-        const dLat = toRad(to.lat - from.lat);
-        const dLng = toRad(to.lng - from.lng);
-        const a = Math.sin(dLat / 2) ** 2 +
-          Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
-        const straightKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        const roadKm = straightKm * 1.3;
-        return Math.max(60, Math.round((roadKm / 55) * 3600));
-      }
-
-      const MAX_PLACE_DESC_LENGTH = 34;
+      const MAX_PLACE_DESC_LENGTH = 52;
 
       function formatPlaceDescription(rawText) {
         const cleaned = String(rawText || "")
@@ -2342,10 +2356,13 @@
           if (!item || typeof item !== "object") continue;
           const lat = parseFiniteNumber(item.lat);
           const lng = parseFiniteNumber(item.lon !== undefined ? item.lon : item.lng);
-          if (lat === null || lng === null) continue;
+          if (!valid({lat,lng})) continue;
           const rawName = item.display_name || item.resolvedName || "";
           const resolvedName = String(rawName).split(",")[0].trim();
-          return { lat, lng, resolvedName };
+          const category={park:"공원",museum:"박물관",restaurant:"음식점",cafe:"카페",hotel:"호텔",attraction:"관광 명소",viewpoint:"전망대",gallery:"미술관",beach:"해변",bakery:"베이커리",marketplace:"시장",theme_park:"테마파크",fast_food:"간편식",peak:"산봉우리",zoo:"동물원"}[item.type];
+          const area=String(rawName).split(",").slice(1).map(v=>v.trim()).filter(v=>v&&!/^([0-9]+|대한민국)$/.test(v)).slice(0,3).join(' ');
+          const summary=[category,area].filter(Boolean).join(' · ');
+          return { lat, lng, resolvedName,summary };
         }
         return null;
       }
@@ -2354,12 +2371,15 @@
         if (!resolved) return false;
         const lat = parseFiniteNumber(resolved.lat);
         const lng = parseFiniteNumber(resolved.lng);
-        if (lat === null || lng === null) return false;
+        if (!valid({lat,lng})) return false;
         const target = findRegisteredPlace(trip, placeName);
         if (!target) return false;
         target.lat = lat;
         target.lng = lng;
-        if (resolved.resolvedName) target.resolvedName = resolved.resolvedName;
+        target.resolvedName=resolved.resolvedName||"";
+        target.naverId=resolved.naverId||"";
+        target.summary=resolved.summary||"";
+        target.lookupSource=resolved.naverId?'naver':'other';
         return true;
       }
 
@@ -2369,7 +2389,7 @@
 
         return trip.days.map((day) => {
           const rawStops = [];
-          trip.times.forEach((timeStr) => {
+          [...trip.times].sort((a,b)=>a.localeCompare(b,"en",{numeric:true})).forEach((timeStr) => {
             const cell = cells[`${timeStr}__${day.id}`];
             const place = cell && cell.place ? String(cell.place).trim() : "";
             if (!place) return;
@@ -2382,8 +2402,8 @@
             } else {
               const registered = findRegisteredPlace(trip, place);
               const visibleMemo = registered ? getVisiblePlaceMemo(trip, registered) : "";
-              const lat = registered ? parseFiniteNumber(registered.lat) : null;
-              const lng = registered ? parseFiniteNumber(registered.lng) : null;
+              const lat = valid(registered) ? parseFiniteNumber(registered.lat) : null;
+              const lng = valid(registered) ? parseFiniteNumber(registered.lng) : null;
               rawStops.push({
                 _key: key,
                 startTime: timeStr,
@@ -2391,7 +2411,7 @@
                 place,
                 displayName: getPlaceDisplayName(place, visibleMemo || text),
                 category: (registered && registered.category) || DEFAULT_CATEGORY,
-                mapUrl: getNaverMapUrl(place),
+                mapUrl: getNaverMapUrl(place, registered), naverId:registered?.naverId,
                 lat,
                 lng
               });
@@ -2408,7 +2428,7 @@
               place: stop.place,
               displayName: stop.displayName,
               category: stop.category,
-              mapUrl: stop.mapUrl,
+              mapUrl: stop.mapUrl, naverId:stop.naverId,
               lat: stop.lat,
               lng: stop.lng
             };
@@ -2428,7 +2448,7 @@
         DEFAULT_CATEGORY,
         isHttpUrl,
         parseFiniteNumber,
-        getNaverMapUrl,
+        getNaverMapUrl, valid,
         encodeNaverCoord,
         parseNaverLocationInput,
         buildMultiWaypointNaverUrl,
@@ -2444,7 +2464,7 @@
         groupPlacesByCategory,
         formatDurationKo,
         getRouteLegPairs,
-        estimateFallbackDriveSeconds,
+
         formatPlaceDescription,
         inferPlaceDescription,
         computeDragScroll,
@@ -2515,8 +2535,8 @@
                 "11:00__d2": { text: "체크아웃", place: "" }
               },
               places: [
-                { id: "p1", name: "소래포구", category: "기타", memo: "출발지", isManualMemo: true, description: "인천 수산물 어시장 · 포구", lat: 37.4009748, lng: 126.7335469, resolvedName: "소래포구" },
-                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람", isManualMemo: true, description: "안도 타다오 설계 전원형 미술관", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산" }
+                { id: "p1", name: "소래포구", category: "기타", memo: "출발지", isManualMemo: true, description: "인천 수산물 어시장 · 포구", lat: 37.3984783, lng: 126.7402128, resolvedName: "소래포구항", naverId:"12935923" },
+                { id: "p2", name: "뮤지엄산", category: "관광", memo: "1일차 오후 관람", isManualMemo: true, description: "안도 타다오 설계 전원형 미술관", lat: 37.4155602, lng: 127.8235701, resolvedName: "뮤지엄산", naverId:"1676988333" }
               ]
             }
           ]
@@ -2539,11 +2559,11 @@
       let editingPlaceId = null;
       const pinModalState = { placeName: "" };
       const attemptedGeocodeKeys = new Set();
-      const attemptedDescKeys = new Set();
-      const legDurationCache = new Map();
+
+      const legDurationCache = new Map(); const secondsCache=new Map();
       const pendingLegKeys = new Set();
-      let isResolvingPlaces = false;
-      let isFetchingDescriptions = false;
+
+
 
       // ================= DOM REFS =================
       const lockScreen = document.getElementById("lock-screen");
@@ -2661,7 +2681,7 @@
         let clean = (url || "").trim().replace(/\/+$/, "");
         if (!clean) return "";
         if (!/^https?:\/\//i.test(clean)) clean = "https://" + clean;
-        return clean;
+        return /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebaseio\.com|firebasedatabase\.app)$/i.test(clean)?clean:"";
       }
 
       function loadSettings() {
@@ -2672,21 +2692,8 @@
           saved = {};
         }
 
-        // Check URL query param ?sync=BASE64_FIREBASE_URL for easy partner onboarding
-        const params = new URLSearchParams(window.location.search);
-        const syncParam = params.get("sync");
-        if (syncParam) {
-          try {
-            const decodedUrl = decodeURIComponent(atob(syncParam));
-            if (decodedUrl) {
-              saved.firebaseUrl = normalizeFirebaseUrl(decodedUrl);
-              localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
-            }
-          } catch {}
-        }
-
         return {
-          firebaseUrl: normalizeFirebaseUrl(saved.firebaseUrl || DEFAULT_FIREBASE_URL),
+          firebaseUrl: normalizeFirebaseUrl(saved.firebaseUrl ?? DEFAULT_FIREBASE_URL),
           editorName: saved.editorName || ""
         };
       }
@@ -2695,11 +2702,32 @@
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       }
 
+      function validateTripData(data,remote=false){
+        const invalid=()=>{throw Error('invalid')};
+        if(!data||typeof data!=='object'||Array.isArray(data))invalid();
+        if(remote&&data.trips===undefined&&Array.isArray(data.years)&&Number.isFinite(data.updatedAt))data.trips=[];
+        if(!Array.isArray(data.trips))invalid();
+        const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
+        const string=v=>typeof v==='string';
+        const rows=list=>Array.isArray(list)&&list.every(v=>record(v)&&string(v.id)&&v.id)&&new Set(list.map(v=>v.id)).size===list.length;
+        if(!rows(data.trips))invalid();
+        for(const t of data.trips){
+          t.places??=[];t.cells??={};
+          if(!Number.isInteger(Number(t.year))||!rows(t.days)||!t.days.length||!rows(t.places)||!record(t.cells)||!Array.isArray(t.times)||!t.times.every(string))invalid();
+          if(t.places.some(p=>!string(p.name)||!p.name.trim())||t.days.some(d=>!string(d.label)))invalid();
+          if(Object.values(t.cells).some(c=>!record(c)||!string(c.text??'')||!string(c.place??'')))invalid();
+          if(![t.title,t.caption,t.startDate,t.endDate].every(v=>string(v??'')))invalid();
+        }
+        if(!Array.isArray(data.years))data.years=[...new Set(data.trips.map(t=>Number(t.year)))];
+        if(!data.years.every(v=>Number.isInteger(Number(v))))invalid();
+        data.activeYear=Number(data.activeYear)||Number(data.years[0])||new Date().getFullYear();
+        return data;
+      }
       function loadLocalData() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return createDefaultData();
-          const parsed = JSON.parse(raw);
+          const parsed = validateTripData(JSON.parse(raw));
           if (!parsed || !Array.isArray(parsed.trips)) return createDefaultData();
           if (!Array.isArray(parsed.years) || parsed.years.length === 0) {
             const yrSet = new Set(parsed.trips.map((t) => Number(t.year) || 2026));
@@ -2721,10 +2749,11 @@
       }
 
       function scheduleSave(immediateCloud = false) {
+        revision++;
         persistLocal(true);
         if (!settings.firebaseUrl) return;
 
-        hasUnsavedCloudChanges = true;
+        rememberPending();
         updateSyncStatusUI();
 
         clearTimeout(saveDebounceTimer);
@@ -2737,68 +2766,148 @@
         }
       }
 
-      async function pushToCloud(showFeedback = false) {
-        if (!settings.firebaseUrl) return;
-        const endpoint = `${settings.firebaseUrl}/couple_travel_planner.json`;
-        try {
-          const res = await fetch(endpoint, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(state)
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          hasUnsavedCloudChanges = false;
-          updateSyncStatusUI();
-          if (showFeedback) showToast("클라우드에 저장했어요");
-        } catch (err) {
-          console.error(err);
-          updateSyncStatusUI("클라우드 저장 실패 (설정 확인 필요)");
-          if (showFeedback) showToast("클라우드 저장에 실패했어요. DB 주소를 확인해 주세요.");
-        }
+      const copy=value=>structuredClone(value);
+      const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+      let base=copy(state), revision=0, writing=null, deferred=null;
+      function editing(){
+        return editingCellKey||editingPlaceId||document.querySelector('#trip-modal.open,#pin-modal.open');
       }
-
-      async function pullFromCloud(silent = true) {
-        if (!settings.firebaseUrl || editingCellKey) return;
-        const endpoint = `${settings.firebaseUrl}/couple_travel_planner.json`;
-        try {
-          const res = await fetch(endpoint, { cache: "no-store" });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const remote = await res.json();
-          if (!remote || !Array.isArray(remote.trips)) {
-            // Remote is empty — initialize remote with current local data
-            persistLocal(true);
-            await pushToCloud(false);
-            return;
+      function applyDeferred(){
+        if(!deferred||editing())return;
+        const saved=deferred;deferred=null;
+        try{
+          const merged=combine(base,state,saved);
+          validateTripData(merged);
+          base=copy(saved);state=merged;
+          persistLocal(false);
+          if(hasUnsavedCloudChanges)rememberPending();
+          renderYearAndTripNav();
+        }catch{ /* The next conditional save will report a concurrent edit. */ }
+      }
+      const pendingKey=()=>STORAGE_KEY+":pending:"+settings.firebaseUrl;
+      function rememberPending(){
+        hasUnsavedCloudChanges=true;
+        localStorage.setItem(pendingKey(),JSON.stringify({base,local:state}));
+      }
+      if(settings.firebaseUrl){
+        try{
+          const saved=JSON.parse(localStorage.getItem(pendingKey()));
+          if(saved?.base?.trips&&saved.local?.trips){
+            base=validateTripData(saved.base);state=validateTripData(saved.local);hasUnsavedCloudChanges=true;
           }
-          const remoteTs = Number(remote.updatedAt || 0);
-          const localTs = Number(state.updatedAt || 0);
-          if ((localTs === 0 || remoteTs > localTs) && !hasUnsavedCloudChanges) {
-            const currentYear = state.activeYear;
-            const currentTripId = state.activeTripId;
-            state = remote;
-            // Preserve user's current view if that trip still exists
-            if (state.trips.some((t) => t.id === currentTripId)) {
-              state.activeTripId = currentTripId;
-              state.activeYear = currentYear;
-            }
-            persistLocal(false);
-            renderAll();
-            if (!silent) showToast("최신 일정을 불러왔어요");
-            else if (localTs > 0) showToast("상대방이 수정한 일정이 반영되었어요");
-          } else if (!silent) {
-            showToast("이미 최신 일정이에요");
+        }catch{}
+      }
+      function combine(old,left,right,path=''){
+        if(equal(left,right)||equal(old,right))return left;
+        if(equal(left,old))return right;
+        if(['activeYear','activeTripId','updatedBy','updatedAt'].includes(path))return left;
+        if([old,left,right].every(Array.isArray)){
+          if(['trips','places','days'].includes(path)){
+            const index=list=>Object.fromEntries(list.map(v=>[v.id,v]));
+            return Object.values(combine(index(old),index(left),index(right),'records'));
           }
-          updateSyncStatusUI();
-        } catch (err) {
-          console.error(err);
-          if (!silent) showToast("불러오기에 실패했어요. 연결을 확인해 주세요.");
+          if(path==='years'||path==='times'){
+            return [...new Set([...right,...left])].filter(v=>!old.includes(v)||left.includes(v)&&right.includes(v)).sort();
+          }
         }
+        if([old,left,right].every(v=>v&&typeof v==='object'&&!Array.isArray(v))){
+          const entries=[...new Set([...Object.keys(right),...Object.keys(left)])].map(k=>[k,combine(old[k],left[k],right[k],k)]);
+          return Object.fromEntries(entries.filter(([,v])=>v!==undefined));
+        }
+        throw Error('conflict');
+      }
+      function applyRemote(data){
+        deferred=null;
+        const current=data.trips.find(t=>t.id===state.activeTripId);
+        if(current){data.activeYear=current.year;data.activeTripId=current.id}
+        state=data;persistLocal(false);renderAll();
+      }
+      async function readVersion(url){
+        const r=await fetch(url+'/couple_travel_planner.json',{cache:'no-store',headers:{'X-Firebase-ETag':'true'},signal:AbortSignal.timeout(12000)});
+        if(!r.ok)throw Error('read');
+        const data=await r.json();
+        if(data!==null)validateTripData(data,true);
+        return {data,tag:r.headers.get('etag')};
+      }
+      async function saveVersion(url){
+        for(let attempt=0;attempt<4;attempt++){
+          const {data,tag}=await readVersion(url);
+          if(url!==settings.firebaseUrl)return;
+          if(!tag)throw Error('version');
+          const local=copy(state),stamp=revision;
+          const next=data?combine(base,local,data):local;
+          try{validateTripData(next)}catch{throw Error('conflict')}
+          for(const t of next.trips){
+            const times=new Set(t.times),days=new Set(t.days.map(d=>d.id));
+            if(!times.size||Object.keys(t.cells).some(k=>{
+              const i=k.indexOf('__');
+              return i<0||!times.has(k.slice(0,i))||!days.has(k.slice(i+2));
+            }))throw Error('conflict');
+          }
+          next.updatedAt=Math.max(Date.now(),Number(data?.updatedAt||0)+1);
+          const res=await fetch(url+'/couple_travel_planner.json',{
+            method:'PUT',headers:{'Content-Type':'application/json','If-Match':tag},
+            body:JSON.stringify(next),signal:AbortSignal.timeout(12000)
+          });
+          if(res.status===412)continue;
+          if(!res.ok)throw Error('write');
+          if(settings.firebaseUrl!==url)return;
+          if(stamp!==revision){base=local;continue}
+          const redraw=!equal(next.trips,local.trips)||!equal(next.years,local.years);
+          if(redraw&&editing()){
+            deferred=copy(next);base=copy(local);
+            localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
+          }else{
+            base=copy(next);
+            if(redraw)applyRemote(next);
+            else{state.updatedAt=next.updatedAt;persistLocal(false)}
+          }
+          localStorage.removeItem(pendingKey());hasUnsavedCloudChanges=false;updateSyncStatusUI();return true;
+        }
+        throw Error('retry');
+      }
+      async function pushToCloud(showFeedback=false){
+        if(!settings.firebaseUrl)return;
+        clearTimeout(saveDebounceTimer);
+        if(writing)return writing;
+        rememberPending();updateSyncStatusUI();
+        writing=saveVersion(settings.firebaseUrl).then(ok=>{
+          if(ok&&showFeedback)showToast("클라우드에 저장했어요");
+          return ok;
+        }).catch(err=>{
+          updateSyncStatusUI(err.message==='conflict'?'편집 충돌 · 기기에 보관됨 · 불러오기로 해결':'저장 실패 · 기기에 보관됨');
+          if(showFeedback)showToast('기기에 보관했어요. 연결과 수정 내용을 확인해 주세요.');
+          return false;
+        }).finally(()=>{writing=null});
+        return writing;
+      }
+      async function pullFromCloud(silent=true){
+        const url=settings.firebaseUrl;
+        if(!url||editing()||writing||!isUnlocked)return;
+        const pending=hasUnsavedCloudChanges;
+        if(pending&&silent)return;
+        const stamp=revision;
+        try{
+          const {data}=await readVersion(url);
+          if(url!==settings.firebaseUrl||!isUnlocked||editing()||writing||stamp!==revision||pending!==hasUnsavedCloudChanges)return;
+          if(data===null){await pushToCloud(false);return}
+          if(pending){
+            if(!confirm('기기에만 남은 수정 사항을 버리고 공유 일정을 불러올까요? 보관하려면 취소한 뒤 먼저 JSON 파일로 저장하세요.'))return;
+            clearTimeout(saveDebounceTimer);
+            localStorage.removeItem(pendingKey());hasUnsavedCloudChanges=false;
+          }
+          if(pending||!equal(data,base)){
+            base=copy(data);applyRemote(data);
+            if(!silent)showToast("최신 일정을 불러왔어요");
+          }else if(!silent)showToast("이미 최신 일정이에요");
+          updateSyncStatusUI();
+        }catch{updateSyncStatusUI('공유 불러오기 실패 · 연결 확인 필요')}
       }
 
       function startCloudPolling() {
         stopCloudPolling();
         if (!settings.firebaseUrl) return;
-        pullFromCloud(true);
+        if(hasUnsavedCloudChanges)pushToCloud(false);else pullFromCloud(true);
         syncPollTimer = setInterval(() => {
           if (isUnlocked && document.visibilityState === "visible") {
             pullFromCloud(true);
@@ -2851,7 +2960,7 @@
           bytes[i] = binary.charCodeAt(i);
         }
         const json = new TextDecoder().decode(bytes);
-        const parsed = JSON.parse(json);
+        const parsed = validateTripData(JSON.parse(json));
         if (!parsed || !Array.isArray(parsed.trips)) {
           throw new Error("Invalid format");
         }
@@ -2881,12 +2990,19 @@
 
       // ================= RENDERING =================
       function renderTripContent() {
+        applyDeferred();
         const trip = getActiveTrip();
+        if(trip){
+          trip.places ||= [];
+          for(const cell of Object.values(trip.cells||{})){
+            if(cell?.place && !Core.findRegisteredPlace(trip,cell.place))trip.places.push({id:uid("place"),name:cell.place,category:"기타"});
+          }
+        }
         renderScheduleSheet();
         renderRouteSection();
         renderPlacesPanel();
         autoResolveTripPlaces(trip);
-        autoFetchPlaceDescriptions(trip);
+
       }
 
       function renderAll() {
@@ -2981,7 +3097,7 @@
                   <tr class="place-picker-row${isSelected ? " selected" : ""}" data-pick-place="${escapeHtml(p.name)}">
                     <td><span class="place-cat place-cat-sm" data-cat="${escapeHtml(p.category)}">${escapeHtml(p.category)}</span></td>
                     <td>
-                      <span class="place-picker-name">${escapeHtml(p.displayName)}</span>
+                      <span class="place-picker-name">${escapeHtml(p.displayName)}</span><span class="place-picker-memo">${escapeHtml(p.description||"")}</span>
                       ${p.memo && p.memo !== p.displayName ? `<span class="place-picker-memo">${escapeHtml(p.memo)}</span>` : ""}
                     </td>
                   </tr>
@@ -3077,7 +3193,7 @@
 
             const hasText = Boolean(cell.text && cell.text.trim());
             const hasPlace = Boolean(cell.place && cell.place.trim());
-            const mapHref = hasPlace ? Core.getNaverMapUrl(cell.place) : "";
+            const mapHref = hasPlace ? Core.getNaverMapUrl(cell.place, Core.findRegisteredPlace(trip,cell.place)) : "";
             const registeredPlace = hasPlace ? Core.findRegisteredPlace(trip, cell.place) : null;
             const placeCategory = hasPlace ? Core.getPlaceCategoryForCell(trip, cell.place) : "";
             const placeDisplay = hasPlace
@@ -3097,14 +3213,14 @@
                         href="${escapeHtml(mapHref)}"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="map-pill"
+                        class="map-pill" data-map-name="${escapeHtml(cell.place)}"
                         data-cat="${escapeHtml(placeCategory)}"
                         title="네이버 지도에서 '${escapeHtml(placeDisplay)}' 열기"
                       >
                         <span class="map-pill-cat">${escapeHtml(placeCategory)}</span>
                         <span class="map-pill-text">${escapeHtml(placeDisplay)}</span>
                       </a>
-                    </div>
+                    </div><div class="slot-summary" data-summary="${escapeHtml(cell.place)}">${escapeHtml(registeredPlace?.description||"")}</div>
                   ` : ""}
                 </div>
               </td>
@@ -3302,6 +3418,10 @@
             if (!day) return;
             if (!confirm(`"${day.label}" 열을 삭제할까요?`)) return;
             trip.days = trip.days.filter((d) => d.id !== dayId);
+            trip.startDate=trip.days[0].date||trip.startDate;
+            trip.endDate=trip.days.at(-1).date||trip.endDate;
+            trip.caption=buildTripCaption(trip.startDate,trip.endDate,trip.title);
+            renderYearAndTripNav();
             Object.keys(trip.cells || {}).forEach((k) => {
               if (k.endsWith(`__${dayId}`)) delete trip.cells[k];
             });
@@ -3497,174 +3617,146 @@
         return Core.isHttpUrl(placeOrName.name) ? visibleMemo : String(placeOrName.name || "").trim();
       }
 
-      async function geocodeFirstMatch(query) {
-        const clean = String(query || "").trim();
-        if (!clean || Core.isHttpUrl(clean)) return null;
-        try {
-          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=kr&accept-language=ko&q=${encodeURIComponent(clean)}`;
-          const res = await fetch(url, { headers: { Accept: "application/json" } });
-          if (!res.ok) return null;
-          const results = await res.json();
-          return Core.pickFirstResolvedPlace(results);
-        } catch {
-          return null;
-        }
+      const localHelper=location.origin==='http://127.0.0.1:18647';
+      const pendingPlaces=new WeakMap();
+      document.addEventListener('click',e=>{
+        const a=e.target.closest('a[data-map-name]');
+        if(!a)return;
+        const p=Core.findRegisteredPlace(getActiveTrip(),a.dataset.mapName);
+        const job=p&&pendingPlaces.get(p);
+        if(!job||p.naverId||Core.isHttpUrl(p.name)||Core.valid(p))return;
+        e.preventDefault();e.stopPropagation();
+        const tab=window.open('about:blank','_blank');
+        if(!tab){showToast('조회 중이에요. 잠시 후 다시 눌러 주세요.');return}
+        tab.opener=null;
+        tab.document.body.textContent='첫 번째 장소를 찾고 있어요…';
+        job.then(()=>{if(!tab.closed)tab.location.replace(Core.getNaverMapUrl(p.name,p))});
+      },true);
+      let placeQueue=Promise.resolve(),driveQueue=Promise.resolve();
+      async function json(url){
+        const response=await fetch(url,{headers:url.startsWith('/')?{'X-Planner':'1'}:{},signal:AbortSignal.timeout(url.startsWith('/')?21000:10000)});
+        if(!response.ok)throw Error(String(response.status));
+        return response.json();
       }
-
-      async function resolveLocationQuery(rawInput, fallbackQuery = "") {
-        const parsedDirect = Core.parseNaverLocationInput(rawInput);
-        if (parsedDirect) return parsedDirect;
-        return geocodeFirstMatch(fallbackQuery || rawInput);
+      async function resolveLocationQuery(raw,fallback=''){
+        const point=Core.parseNaverLocationInput(raw);
+        if(Core.valid(point))return point;
+        const q=(fallback||raw).trim();
+        if(!q||Core.isHttpUrl(q)||/^[\d.,\s-]+$/.test(q))return null;
+        try{
+          if(localHelper){
+            const first=await json('/place?q='+encodeURIComponent(q));
+            if(Core.valid(first))return first;
+          }
+          const list=await json('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&accept-language=ko&q='+encodeURIComponent(q));
+          return Core.pickFirstResolvedPlace(list);
+        }catch{return null}
       }
-
-      async function autoResolveTripPlaces(trip) {
-        if (!trip || !Array.isArray(trip.places) || isResolvingPlaces) return;
-        const missing = trip.places.filter((p) => {
-          const hasCoords = Core.parseFiniteNumber(p.lat) !== null && Core.parseFiniteNumber(p.lng) !== null;
-          const hasDirectCoords = Boolean(Core.parseNaverLocationInput(p.name));
-          const searchQuery = getPlaceSearchQuery(trip, p);
-          const key = tripPlaceKey(trip.id, p.name);
-          return !hasCoords && (hasDirectCoords || Boolean(searchQuery)) && !attemptedGeocodeKeys.has(key);
+      function fillDescription(p){
+        if(p.description&&p.description!==p.autoDescription)return;
+        const name=p.resolvedName||p.name;
+        const hint=Core.inferPlaceDescription(name,p.category);
+        const summary=p.summary||hint||'';
+        const branch=p.resolvedName&&p.resolvedName!==p.name?p.resolvedName:'';
+        p.description=p.autoDescription=Core.formatPlaceDescription([branch,summary].filter(Boolean).join(' · '));
+      }
+      function refreshPlaces(trip){
+        if(trip!==getActiveTrip())return;
+        sheetContainer.querySelectorAll('[data-map-name]').forEach(a=>{
+          const p=Core.findRegisteredPlace(trip,a.dataset.mapName);
+          if(p)a.href=Core.getNaverMapUrl(p.name,p);
         });
-        if (missing.length === 0) return;
+        sheetContainer.querySelectorAll('[data-summary]').forEach(el=>el.textContent=Core.findRegisteredPlace(trip,el.dataset.summary)?.description||'');
+        if(!editingPlaceId)renderPlacesPanel();
+        renderRouteSection();
+      }
+      function autoResolveTripPlaces(trip){
+        if(!trip)return;
+        for(const p of trip.places){
+          const name=p.name, q=getPlaceSearchQuery(trip,p);
+          const key=JSON.stringify([trip.id,p.id,name,q]);
+          if(p.manualPin||Core.valid(p)||pendingPlaces.has(p)||attemptedGeocodeKeys.has(key))continue;
 
-        isResolvingPlaces = true;
-        let updatedAny = false;
-        try {
-          for (const place of missing) {
-            const key = tripPlaceKey(trip.id, place.name);
+          if(Core.isHttpUrl(name)&&!Core.parseNaverLocationInput(name))continue;
+          
+          placeQueue=placeQueue.then(async()=>{
+            if(trip!==getActiveTrip()||!trip.places.includes(p)||name!==p.name||p.manualPin)return;
             attemptedGeocodeKeys.add(key);
-            const resolved = await resolveLocationQuery(place.name, getPlaceSearchQuery(trip, place));
-            if (resolved && Core.applyResolvedPlaceToTrip(trip, place.name, resolved)) {
-              updatedAny = true;
-            }
-          }
-        } finally {
-          isResolvingPlaces = false;
-        }
-        if (updatedAny) {
-          scheduleSave();
-          renderRouteSection();
-        }
-      }
-
-      async function fetchKoreanWikiSummary(query) {
-        const clean = String(query || "").replace(/\([^)]*\)/g, "").trim();
-        if (clean.length < 2) return "";
-        try {
-          const searchRes = await fetch(
-            `https://ko.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=1&format=json&origin=*`
-          );
-          if (!searchRes.ok) return "";
-          const searchData = await searchRes.json();
-          const top = searchData && searchData.query && searchData.query.search && searchData.query.search[0];
-          if (!top || !top.title) return "";
-          const normQuery = clean.replace(/\s+/g, "").toLowerCase();
-          const normTitle = top.title.replace(/\s+/g, "").toLowerCase();
-          const strongMatch = normTitle.includes(normQuery) ||
-            (normTitle.length >= Math.max(2, Math.ceil(normQuery.length * 0.6)) && normQuery.includes(normTitle));
-          if (!strongMatch) return "";
-
-          const sumRes = await fetch(
-            `https://ko.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(top.title)}`
-          );
-          if (!sumRes.ok) return "";
-          const sumData = await sumRes.json();
-          return Core.formatPlaceDescription(sumData && sumData.extract ? sumData.extract : "");
-        } catch {
-          return "";
-        }
-      }
-
-      async function autoFetchPlaceDescriptions(trip) {
-        if (!trip || !Array.isArray(trip.places) || isFetchingDescriptions) return;
-        const missing = trip.places.filter((p) => {
-          const hasDesc = Boolean(p && p.description && String(p.description).trim());
-          const key = `${tripPlaceKey(trip.id, p && p.name)}::${(p && p.category) || Core.DEFAULT_CATEGORY}`;
-          return p && !hasDesc && !attemptedDescKeys.has(key);
-        });
-        if (missing.length === 0) return;
-
-        isFetchingDescriptions = true;
-        let updatedAny = false;
-        try {
-          for (const place of missing) {
-            const cat = place.category || Core.DEFAULT_CATEGORY;
-            const key = `${tripPlaceKey(trip.id, place.name)}::${cat}`;
-            attemptedDescKeys.add(key);
-            const visibleMemo = Core.getVisiblePlaceMemo(trip, place);
-            const displayName = Core.getPlaceDisplayName(place.name, visibleMemo);
-            let desc = "";
-            if (cat === "관광") {
-              desc = await fetchKoreanWikiSummary(displayName);
-            }
-            if (!desc) {
-              desc = Core.inferPlaceDescription(displayName, cat);
-            }
-            if (desc && Core.applyPlaceDescription(trip, place.id, desc)) {
-              updatedAny = true;
-            }
-          }
-        } finally {
-          isFetchingDescriptions = false;
-        }
-        if (updatedAny) {
-          scheduleSave();
-          renderPlacesPanel();
-        }
-      }
-
-      function updateLegDurationDom(legKey, text, isFallback = false) {
-        routeSection.querySelectorAll("[data-leg-key]").forEach((el) => {
-          if (el.dataset.legKey === legKey) {
-            el.textContent = text ? `${text} →` : "→";
-            el.title = isFallback
-              ? "네트워크 제한으로 직선 거리 기준 추정 시간 표시 (실시간 교통은 네이버 지도 길찾기 확인)"
-              : "도로 경로 기준 예상 자동차 이동 시간 (실시간 교통은 네이버 지도 길찾기 확인)";
-          }
-        });
-      }
-
-      async function fetchLegDurationSeconds(leg) {
-        const osrmCoords = `${leg.from.lng},${leg.from.lat};${leg.to.lng},${leg.to.lat}`;
-        try {
-          const res = await fetch(
-            `https://router.project-osrm.org/route/v1/driving/${osrmCoords}?overview=false`
-          );
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          const sec = Core.parseFiniteNumber(data && data.routes && data.routes[0] && data.routes[0].duration);
-          if (sec !== null && sec > 0) return { seconds: sec, isFallback: false };
-        } catch {}
-        return { seconds: Core.estimateFallbackDriveSeconds(leg.from, leg.to), isFallback: true };
-      }
-
-      async function loadMissingLegDurations(trip) {
-        if (!trip) return;
-        const routes = Core.buildTripRoutes(trip);
-        const missing = [];
-        const queuedKeys = new Set();
-        routes.forEach((dayRoute) => {
-          Core.getRouteLegPairs(dayRoute.stops).forEach((leg) => {
-            if (!legDurationCache.has(leg.key) && !pendingLegKeys.has(leg.key) && !queuedKeys.has(leg.key)) {
-              queuedKeys.add(leg.key);
-              missing.push(leg);
-            }
+            const result=await resolveLocationQuery(name,q);
+            if(!state.trips.includes(trip)||!trip.places.includes(p)||name!==p.name||p.manualPin)return;
+            if(result&&!Core.valid(p))Core.applyResolvedPlaceToTrip(trip,name,result);
+            fillDescription(p);
+            if(result&&isUnlocked)scheduleSave();else persistLocal(false);
+            refreshPlaces(trip);
+            await new Promise(r=>setTimeout(r,1050));
+          }).catch(console.warn).finally(()=>{
+            pendingPlaces.delete(p);
+            if(name!==p.name||trip!==getActiveTrip())autoResolveTripPlaces(getActiveTrip());
           });
+          pendingPlaces.set(p,placeQueue);
+        }
+      }
+      async function fetchLeg(leg){
+        if(leg.from.lat===leg.to.lat&&leg.from.lng===leg.to.lng)return {seconds:0,label:'동일 위치 · 0분'};
+        const data=await json(localHelper?'/drive?q='+encodeURIComponent(leg.key):'https://router.project-osrm.org/route/v1/driving/'+leg.key+'?overview=false');
+        const route=data?.routes?.[0];
+        if(!route||data.code!=='Ok'||!Number.isFinite(route.duration)||route.duration<=0||
+           data.waypoints?.some(w=>w.distance>1500))return {label:'경로 확인 필요'};
+        const km=route.distance/1000;
+        return {seconds:route.duration,label:(Number.isFinite(km)?km.toFixed(1)+' km · ':'')+Core.formatDurationKo(route.duration)};
+      }
+      function updateTotals(trip){
+        const routes=Core.buildTripRoutes(trip);
+        routeSection.querySelectorAll('[data-total]').forEach(el=>{
+          const day=routes.find(d=>String(d.dayId)===el.dataset.total);
+          if(!day||day.stops.length<2)return;
+          const legs=Core.getRouteLegPairs(day.stops);
+          const complete=legs.length===day.stops.length-1&&legs.every(l=>secondsCache.has(l.key));
+          const sum=complete?legs.reduce((s,l)=>s+secondsCache.get(l.key),0):0;
+          el.textContent=complete?'운전 합계 '+(Core.formatDurationKo(sum)||'0분'):'';
         });
-        if (missing.length === 0) return;
-
-        await Promise.all(missing.map(async (leg) => {
+      }
+      function loadMissingLegDurations(trip){
+        updateTotals(trip);
+        for(const day of Core.buildTripRoutes(trip))for(const leg of Core.getRouteLegPairs(day.stops)){
+          if(legDurationCache.has(leg.key)||pendingLegKeys.has(leg.key))continue;
           pendingLegKeys.add(leg.key);
-          try {
-            const { seconds, isFallback } = await fetchLegDurationSeconds(leg);
-            const label = Core.formatDurationKo(seconds);
-            if (!isFallback) legDurationCache.set(leg.key, label);
-            updateLegDurationDom(leg.key, label, isFallback);
-          } finally {
-            pendingLegKeys.delete(leg.key);
-          }
-        }));
+          driveQueue=driveQueue.then(async()=>{
+            if(!Array.from(routeSection.querySelectorAll('[data-leg-key]')).some(el=>el.dataset.legKey===leg.key))return;
+            const result=await fetchLeg(leg).catch(()=>({label:'조회 실패'}));
+            legDurationCache.set(leg.key,result.label);
+            if(result.seconds!==undefined)secondsCache.set(leg.key,result.seconds);
+            routeSection.querySelectorAll('[data-leg-key]').forEach(el=>{
+              if(el.dataset.legKey===leg.key)el.textContent=result.label+' →';
+            });
+            updateTotals(getActiveTrip());
+            await new Promise(r=>setTimeout(r,1050));
+          }).catch(console.warn).finally(()=>pendingLegKeys.delete(leg.key));
+        }
+      }
+      function diagram(days){
+        const all=days.flatMap(d=>d.stops);
+        if(all.length<2||!all.every(Core.valid))return '';
+        const coords=new Map(), palette=['#177e76','#b54e70','#5c61b2','#a96720'];
+        const key=p=>p.lng+','+p.lat;
+        for(const p of all)if(!coords.has(key(p)))coords.set(key(p),{x:+p.lng,y:-Math.asinh(Math.tan(p.lat*Math.PI/180))*180/Math.PI,n:coords.size+1});
+        const pts=[...coords.values()];
+        if(pts.length<2||pts.length>35)return '';
+        const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+        const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
+        const scale=Math.min(410/w,202/h);
+        if(!Number.isFinite(scale))return '';
+        for(const p of pts){
+          p.x=235+(p.x-Math.min(...xs)-w/2)*scale;
+          p.y=125+(p.y-Math.min(...ys)-h/2)*scale;
+        }
+        const confirmed=all.every(stop=>{const p=Core.findRegisteredPlace(getActiveTrip(),stop.place);return p?.manualPin||p?.naverId||Core.valid(Core.parseNaverLocationInput(stop.place))});
+        const separate=confirmed&&pts.every((p,i)=>pts.slice(i+1).every(q=>Math.hypot(p.x-q.x,p.y-q.y)>32));
+        const pos=p=>coords.get(key(p));
+        const rows=days.map((d,i)=>`<div class="journey-row" style="--line:${palette[i%4]}"><b>${escapeHtml(d.dayLabel)}</b><div>${d.stops.map(p=>`<a href="${escapeHtml(p.mapUrl)}" target="_blank" rel="noopener noreferrer"><i>${pos(p).n}</i>${escapeHtml(p.displayName)}</a>`).join(' <span>→</span> ')}</div></div>`).join('');
+        const paths=days.map((d,i)=>`<polyline points="${d.stops.map(p=>pos(p).x+','+pos(p).y).join(' ')}" fill="none" stroke="${palette[i%4]}" stroke-width="3" stroke-dasharray="7 4" />`).join('');
+        const dots=pts.map(p=>`<g transform="translate(${p.x} ${p.y})"><circle r="14" fill="#24464e" stroke="white" stroke-width="2"/><text y="5" text-anchor="middle" fill="white" font-size="14" font-weight="700">${p.n}</text></g>`).join('');
+        return `<div class="journey">${separate?`<svg viewBox="0 0 470 250" role="img" aria-label="북쪽이 위인 전체 여행 위치도">${paths}${dots}</svg>`:''}<div><strong>전체 여행 동선</strong><p>${separate?'점선은 방문 순서만 연결해요. 실제 도로와 다를 수 있어요.':'방문 순서예요. 위치가 미확정이거나 점이 겹치면 위치도를 생략해요.'} 같은 번호는 같은 위치예요.</p>${rows}</div></div>`;
       }
 
       function openPinModal(placeName) {
@@ -3696,17 +3788,20 @@
         const statusEl = document.getElementById("pin-modal-status");
         if (!trip || !pinModalState.placeName || !query) return;
 
-        statusEl.textContent = "네이버 장소 위치 확인 중...";
+        statusEl.textContent = "장소 위치 확인 중...";
+        const name=pinModalState.placeName;
+        const target=Core.findRegisteredPlace(trip,name);
         const resolved = await resolveLocationQuery(query);
+        if(name!==pinModalState.placeName || getActiveTrip()!==trip || !target || target!==Core.findRegisteredPlace(trip,name) || query!==document.getElementById("pin-search-input").value.trim())return;
         if (!resolved) {
           statusEl.textContent = "위치를 찾지 못했어요. 위 버튼으로 네이버 지도에서 도로명 주소를 확인해 입력해 주세요.";
           return;
         }
 
         if (Core.applyResolvedPlaceToTrip(trip, pinModalState.placeName, resolved)) {
-          scheduleSave();
+          target.manualPin=true; fillDescription(target); scheduleSave();
           closeModal("pin-modal");
-          renderRouteSection();
+          refreshPlaces(trip);
           showToast("장소 위치를 확정해 네이버 경유지 길찾기에 반영했어요");
         }
       });
@@ -3740,15 +3835,17 @@
           );
           const flowHtml = dayRoute.stops.map((stop, idx) => {
             const hasCoords = stop.lat !== null && stop.lng !== null;
+            const currentPlace=Core.findRegisteredPlace(trip,stop.place);
+            const needsConfirmation=hasCoords&&!currentPlace?.manualPin&&!currentPlace?.naverId;
             let connectorHtml = "";
             if (idx < dayRoute.stops.length - 1) {
               const leg = legByIndex.get(idx);
               if (leg) {
                 const cached = legDurationCache.get(leg.key);
                 const label = cached ? `${cached} →` : "소요 계산 중 →";
-                connectorHtml = `<span class="route-leg-duration" data-leg-key="${escapeHtml(leg.key)}" title="예상 자동차 이동 시간">${escapeHtml(label)}</span>`;
+                connectorHtml = `<a target="_blank" rel="noopener noreferrer" href="${escapeHtml(Core.buildMultiWaypointNaverUrl([stop,dayRoute.stops[idx+1]]))}" class="route-leg-duration" data-leg-key="${escapeHtml(leg.key)}" title="예상 자동차 이동 시간">${escapeHtml(label)}</a>`;
               } else {
-                connectorHtml = `<span class="route-arrow" aria-hidden="true">→</span>`;
+                connectorHtml = `<span class="route-arrow" style="font-size:12px">위치 확인 필요 →</span>`;
               }
             }
             return `
@@ -3757,7 +3854,7 @@
                   href="${escapeHtml(stop.mapUrl)}"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="route-stop-chip"
+                  class="route-stop-chip" data-map-name="${escapeHtml(stop.place)}"
                   title="네이버 지도에서 '${escapeHtml(stop.displayName)}' 열기"
                 >
                   <span class="route-order-num">${stop.order}</span>
@@ -3765,24 +3862,28 @@
                   <span class="route-stop-name">${escapeHtml(stop.displayName)}</span>
                   <span class="place-cat place-cat-sm" data-cat="${escapeHtml(stop.category)}">${escapeHtml(stop.category)}</span>
                 </a>
-                ${!hasCoords ? `<button type="button" class="route-pin-btn" data-pin-place="${escapeHtml(stop.place)}" title="네이버 지도 장소 특정">장소 확정</button>` : ""}
+                ${needsConfirmation?`<button type="button" class="route-pin-btn" data-confirm-pin="${escapeHtml(stop.place)}">이 위치 확정</button>`:""}
+                <button type="button" class="route-pin-btn" data-pin-place="${escapeHtml(stop.place)}">${hasCoords?"위치 수정":"장소 확정"}</button>
               </span>
               ${connectorHtml}
             `;
           }).join("");
 
-          const naverAllBtnHtml = dayRoute.routeNaverUrl
-            ? `<a href="${escapeHtml(dayRoute.routeNaverUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-mint btn-sm">네이버 지도 경유지 길찾기 열기 ↗</a>`
-            : (dayRoute.stops.length >= 2
-              ? `<span class="trip-caption-hint">미확정 장소의 '장소 확정'을 누르면 네이버 경유지 길찾기가 활성화돼요</span>`
-              : "");
+          const links=[];
+          if(dayRoute.stops.every(Core.valid)){
+            for(let i=0;i<dayRoute.stops.length-1;i+=6){
+              const part=dayRoute.stops.slice(i,i+7);
+              links.push('<a target="_blank" rel="noopener noreferrer" class="btn btn-mint btn-sm" href="'+escapeHtml(Core.buildMultiWaypointNaverUrl(part))+'">'+(i+1)+'–'+(i+part.length)+' 길찾기 ↗</a>');
+            }
+          }else links.push('<small>빠진 위치를 확정하면 전체 길찾기가 열려요</small>');
+          const naverAllBtnHtml=links.join(" ");
 
-          return `
+      return `
             <div class="route-day-block">
               <div class="route-day-title">
                 <div class="route-day-title-left">
                   <span class="route-day-badge">${escapeHtml(dayRoute.dayLabel)}</span>
-                  <span>총 ${dayRoute.stops.length}곳 동선</span>
+                  <span>총 ${dayRoute.stops.length}곳 동선</span> <small data-total="${escapeHtml(dayRoute.dayId)}"></small>
                 </div>
                 ${naverAllBtnHtml}
               </div>
@@ -3795,16 +3896,26 @@
           <div class="section-head">
             <div>
               <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
-              <p class="section-sub">시간표 일정 순서대로 구간별 예상 운전 시간이 표시되며, 버튼 한 번으로 네이버 지도 경유지 길찾기가 열려요</p>
+              <p class="section-sub">시간을 누르면 구간별 길찾기가 열려요. 자동차 예상 시간은 실시간 정체를 반영하지 않아요. 도로 정보 © OpenStreetMap 기여자 · OSRM</p>
             </div>
           </div>
+          ${diagram(daysWithStops)}<div class="lookup-note">${localHelper?"네이버 통합검색의 첫 장소를 사용해요. 지점이 다르면 위치 수정에서 변경하세요.":"OpenStreetMap 첫 검색 결과를 사용해요. 지점이 다르면 위치 수정에서 좌표를 지정하세요."} <button type="button" class="route-pin-btn" data-retry>다시 조회</button></div>
           <div class="route-day-list">${blocksHtml}</div>
         `;
 
+        routeSection.querySelectorAll('[data-confirm-pin]').forEach(btn=>btn.onclick=()=>{
+          const p=Core.findRegisteredPlace(trip,btn.dataset.confirmPin);
+          if(!Core.valid(p)||!confirm([p.resolvedName||p.name,p.summary,p.lat+', '+p.lng,'이 위치로 확정할까요?'].filter(Boolean).join('\n')))return;
+          p.manualPin=true;scheduleSave();refreshPlaces(trip);
+        });
         routeSection.querySelectorAll("[data-pin-place]").forEach((btn) => {
           btn.addEventListener("click", () => openPinModal(btn.dataset.pinPlace));
         });
 
+        routeSection.querySelector('[data-retry]').onclick=()=>{
+          for(const [k,v] of legDurationCache)if(!secondsCache.has(k))legDurationCache.delete(k);
+          attemptedGeocodeKeys.clear(); renderTripContent();
+        };
         loadMissingLegDurations(trip);
       }
 
@@ -3885,7 +3996,7 @@
               return;
             }
 
-            const url = Core.getNaverMapUrl(p.name);
+            const url = Core.getNaverMapUrl(p.name,p);
             const isRawUrl = Core.isHttpUrl(p.name);
             const displayTitle = Core.getPlaceDisplayName(p.name, visibleMemo);
             const displayDesc = Core.formatPlaceDescription(p.description || "");
@@ -3911,7 +4022,7 @@
                 href="${escapeHtml(url)}"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="place-name-link"
+                class="place-name-link" data-map-name="${escapeHtml(p.name)}"
                 title="네이버 지도에서 '${escapeHtml(displayTitle)}' 열기"
               >${escapeHtml(displayTitle)}</a>
               ${displayDesc ? `<div class="place-desc" data-cat="${escapeHtml(currentCat)}">${escapeHtml(displayDesc)}</div>` : ""}
@@ -3932,6 +4043,7 @@
             const pid = sel.dataset.editPlaceCat;
             const nextCat = sel.value;
             if (Core.updatePlaceCategory(trip, pid, nextCat)) {
+              fillDescription(trip.places.find(p=>p.id===pid));
               scheduleSave();
               renderTripContent();
               showToast(`카테고리를 '${nextCat}'(으)로 변경했어요`);
@@ -3969,7 +4081,9 @@
             const payload = renamed && descUnchanged
               ? { name, category, memo }
               : { name, category, memo, description: rawDesc };
-            if (Core.updatePlace(trip, pid, payload)) {
+            if (Core.updatePlace(trip, pid, payload)) { 
+              if(!descUnchanged)delete prevPlace.autoDescription;
+              fillDescription(prevPlace);
               editingPlaceId = null;
               scheduleSave();
               renderTripContent();
@@ -3984,6 +4098,10 @@
           btn.addEventListener("click", () => {
             const pid = btn.dataset.delPlace;
             if (editingPlaceId === pid) editingPlaceId = null;
+            const removed=trip.places.find(p=>p.id===pid);
+            if(removed && Object.values(trip.cells||{}).some(c=>Core.findRegisteredPlace(trip,c.place)===removed)){
+              showToast("시간표에서 사용 중인 장소예요. 일정에서 먼저 지워 주세요."); return;
+            }
             trip.places = (trip.places || []).filter((p) => p.id !== pid);
             scheduleSave();
             renderTripContent();
@@ -4003,6 +4121,7 @@
         const memo = memoInput.value.trim();
         if (!name) return;
 
+        if(Core.findRegisteredPlace(trip,name))return showToast("이미 등록된 장소예요");
         if (!Array.isArray(trip.places)) trip.places = [];
         trip.places.push({
           id: uid("place"),
@@ -4136,6 +4255,10 @@
           return;
         }
 
+        const rangeDays=generateDaysBetween(startDate,endDate);
+        if(!rangeDays.length||rangeDays.at(-1).date!==endDate){
+          showToast('한 여행은 최대 31일까지 설정할 수 있어요.');return;
+        }
         const caption = tripCaptionPreview.value.trim() || buildTripCaption(startDate, endDate, title);
         if (!state.years.includes(year)) {
           state.years.push(year);
@@ -4145,30 +4268,20 @@
           const trip = state.trips.find((t) => t.id === editingTripId);
           if (trip) {
             const datesChanged = trip.startDate !== startDate || trip.endDate !== endDate;
-            trip.year = year;
-            trip.title = title;
-            trip.startDate = startDate;
-            trip.endDate = endDate;
-            trip.caption = caption;
-
-            if (datesChanged) {
-              const newDays = generateDaysBetween(startDate, endDate);
-              // Map existing cells by day index so edits are preserved when shifting dates
-              const newCells = {};
-              const oldCells = trip.cells || {};
-              newDays.forEach((nd, idx) => {
-                const oldDay = trip.days[idx];
-                if (!oldDay) return;
-                trip.times.forEach((tm) => {
-                  const oldKey = `${tm}__${oldDay.id}`;
-                  if (oldCells[oldKey]) {
-                    newCells[`${tm}__${nd.id}`] = oldCells[oldKey];
-                  }
-                });
+            if(datesChanged){
+              const byDate=new Map(trip.days.map(day=>[day.date,day]));
+              const shift=rangeDays.length===trip.days.length||!rangeDays.some(d=>byDate.has(d.date));
+              const updated=rangeDays.map((next,i)=>{
+                const old=shift?trip.days[i]:byDate.get(next.date);
+                if(!old)return next;
+                return {...next,id:old.id,label:old.date&&old.label!==formatDayHeader(old.date)?old.label:next.label};
               });
-              trip.days = newDays;
-              trip.cells = newCells;
+              const keep=new Set(updated.map(d=>d.id));
+              const cells=Object.entries(trip.cells||{}).filter(([k])=>keep.has(k.slice(k.indexOf('__')+2)));
+              if(cells.length<Object.keys(trip.cells||{}).length&&!confirm("기간 밖의 일정이 삭제됩니다. 계속할까요?"))return;
+              trip.days=updated;trip.cells=Object.fromEntries(cells);
             }
+            Object.assign(trip,{year,title,startDate,endDate,caption});
             state.activeYear = year;
             state.activeTripId = trip.id;
           }
@@ -4249,37 +4362,24 @@
           showToast("Firebase Realtime Database URL을 입력해 주세요");
           return;
         }
-        settings.firebaseUrl = url;
-        settings.editorName = editorNameInput.value.trim();
-        saveSettings();
-        btnDisconnectFirebase.style.display = "inline-flex";
-
-        // Try reading remote first; if empty, push local
-        try {
-          const res = await fetch(`${url}/couple_travel_planner.json`, { cache: "no-store" });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const remote = await res.json();
-          if (remote && Array.isArray(remote.trips) && remote.trips.length > 0) {
-            if (confirm("클라우드에 이미 저장된 여행 일정이 있어요. 클라우드 일정을 불러올까요?\n(취소를 누르면 현재 화면 일정으로 클라우드를 덮어씁니다)")) {
-              state = remote;
-              persistLocal(false);
-              renderAll();
-            } else {
-              await pushToCloud(false);
-            }
-          } else {
-            await pushToCloud(false);
-          }
-          startCloudPolling();
-          updateSyncStatusUI();
-          showToast("실시간 커플 공유가 연결되었어요!");
-        } catch (err) {
-          console.error(err);
-          showToast("연결에 실패했어요. DB 주소와 읽기/쓰기 권한을 확인해 주세요.");
-        }
+        if(writing||hasUnsavedCloudChanges){showToast("먼저 현재 공유 일정의 저장을 완료해 주세요.");return}
+        const stamp=revision;
+        try{
+          const {data}=await readVersion(url);
+          if(stamp!==revision||writing||hasUnsavedCloudChanges||!isUnlocked)return;
+          if(!confirm(data?"이 주소에 있는 공유 일정으로 현재 기기의 일정을 교체할까요?":"빈 공유 공간에 현재 일정을 저장할까요?"))return;
+          settings.firebaseUrl=url;
+          settings.editorName=editorNameInput.value.trim();
+          saveSettings();
+          btnDisconnectFirebase.style.display="inline-flex";
+          if(data){base=copy(data);applyRemote(data)}
+          else if(!await pushToCloud(false))return;
+          startCloudPolling();updateSyncStatusUI();showToast("공유 주소를 연결했어요");
+        }catch{showToast("연결에 실패했어요. 현재 설정을 유지합니다.")}
       });
 
       btnDisconnectFirebase.addEventListener("click", () => {
+        clearTimeout(saveDebounceTimer);revision++;hasUnsavedCloudChanges=false;
         settings.firebaseUrl = "";
         saveSettings();
         stopCloudPolling();
@@ -4356,7 +4456,7 @@
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            const parsed = JSON.parse(String(reader.result));
+            const parsed = validateTripData(JSON.parse(String(reader.result)));
             if (!parsed || !Array.isArray(parsed.trips)) throw new Error("invalid");
             if (!confirm("선택한 파일의 여행 일정으로 불러올까요?")) return;
             state = parsed;
@@ -4445,6 +4545,16 @@
           appShell.classList.add("visible");
           renderAll();
           startCloudPolling();
+          const params=new URLSearchParams(location.search);
+          if(params.has('sync')){
+            try{
+              const proposed=normalizeFirebaseUrl(decodeURIComponent(atob(params.get('sync').replace(/ /g,'+'))));
+              if(proposed&&proposed!==settings.firebaseUrl){
+                if(confirm('공유 주소를 확인하세요.\n'+proposed+'\n이 주소를 입력란에 넣을까요? 연결은 직접 선택해 주세요.')){document.getElementById('btn-open-sync').click();firebaseUrlInput.value=proposed;}
+              }
+              history.replaceState(null,'',location.pathname);
+            }catch{}
+          }
         } else {
           lockError.textContent = "비밀번호가 일치하지 않아요. 다시 입력해 주세요.";
           lockCard.classList.remove("shake");
