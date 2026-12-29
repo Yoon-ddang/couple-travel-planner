@@ -1676,6 +1676,9 @@
 .journey{display:flex;align-items:center;gap:22px;background:#f4f9f8;border:1px solid #dcebe8;border-radius:16px;padding:18px;color:#26444a;margin:14px 0}
 .journey-map{width:45%;position:relative;flex:none;aspect-ratio:470/250;background:radial-gradient(#ccdfda 1px,transparent 1px) 0 0/16px 16px;border-radius:12px;overflow:hidden;isolation:isolate}
 .journey-map img{position:absolute;max-width:none;pointer-events:none;opacity:.76;filter:saturate(.7)}
+.journey-map img[data-failed]{visibility:hidden}
+.journey-map .retry-map[hidden]{display:none}
+.journey-map .retry-map{position:absolute;left:8px;bottom:8px;z-index:1}
 .journey-map svg{position:absolute;inset:0;width:100%;height:100%}
 .journey-credit{position:absolute;bottom:0;right:0;padding:2px 5px;font:11px/1.3 sans-serif;color:#294755;background:#ffffffef;border-radius:5px 0 0 0}
 .journey-map + div{min-width:0}
@@ -5003,6 +5006,22 @@ SOFTWARE.
           confirmedStop(trip,stops[index])&&confirmedStop(trip,stops[index+1]));
       }
 
+      let journeyViewport=null;
+      function fitJourneyViewport(tripId,points){
+        if(!points.length){journeyViewport=null;return null}
+        const previous=journeyViewport?.tripId===tripId?journeyViewport:null;
+        if(previous&&points.every(p=>Math.abs(p.x-previous.x)*previous.scale<=214&&
+          Math.abs(p.y-previous.y)*previous.scale<=105))return previous;
+
+        const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+        const west=Math.min(...xs),north=Math.min(...ys);
+        const width=Math.max(...xs)-west,height=Math.max(...ys)-north;
+        const fit=points.length===1?22000:Math.min(410/width,202/height,220000);
+        const scale=previous?Math.min(fit,previous.scale*0.85):fit;
+        journeyViewport={tripId,x:west+width/2,y:north+height/2,scale};
+        return journeyViewport;
+      }
+
       function diagram(trip,days){
         const all=days.flatMap(d=>d.stops);
         if(!all.length)return '';
@@ -5012,12 +5031,8 @@ SOFTWARE.
         for(const p of known)if(!coords.has(key(p)))coords.set(key(p),{x:+p.lng,y:-Math.asinh(Math.tan(p.lat*Math.PI/180))*180/Math.PI,n:coords.size+1,stop:p});
         const pts=[...coords.values()];
 
-        const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
-        const w=pts.length?Math.max(...xs)-Math.min(...xs):0;
-        const h=pts.length?Math.max(...ys)-Math.min(...ys):0;
-        const scale=pts.length<2?22000:Math.min(410/w,202/h,220000);
-        const centerX=pts.length?Math.min(...xs)+w/2:0;
-        const centerY=pts.length?Math.min(...ys)+h/2:0;
+        const viewport=fitJourneyViewport(trip.id,pts);
+        const {x:centerX,y:centerY,scale}=viewport||{};
         for(const p of pts){
           p.x=235+(p.x-centerX)*scale;
           p.y=125+(p.y-centerY)*scale;
@@ -5031,7 +5046,7 @@ SOFTWARE.
           return `<polyline points="${from.x},${from.y} ${to.x},${to.y}" fill="none" stroke="${palette[i%4]}" stroke-width="3" stroke-dasharray="7 4" />`;
         })).join('');
         const dots=pts.map(p=>`<a href="${escapeHtml(p.stop.mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${p.n}번 ${escapeHtml(p.stop.displayName)} 네이버 지도"><g transform="translate(${p.x} ${p.y})"><circle r="14" fill="#24464e" stroke="white" stroke-width="2"/><text y="5" text-anchor="middle" fill="white" font-size="14" font-weight="700">${p.n}</text><rect x="-19" y="-19" width="38" height="38" fill="transparent"/></g></a>`).join('');
-        return `<div class="journey">${hasMap?`<div class="journey-map">${mapTiles(centerX,centerY,scale)}<svg viewBox="0 0 470 250" role="group" aria-label="전체 여행 위치도. 번호를 누르면 네이버 지도가 열려요.">${paths}${dots}</svg><a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>`:''}<div><strong>전체 여행 동선</strong><p>${known.length===all.length?'점선은 방문 순서만 연결해요. 실제 도로와 다를 수 있어요.':hasMap?'확인된 위치만 지도에 표시해요.':'장소 위치가 확인되면 지도가 표시돼요.'}</p>${rows}</div></div>`;
+        return `<div class="journey">${hasMap?`<div class="journey-map" data-viewport="${escapeHtml(JSON.stringify(viewport))}">${mapTiles(centerX,centerY,scale)}<svg viewBox="0 0 470 250" role="group" aria-label="전체 여행 위치도. 번호를 누르면 네이버 지도가 열려요.">${paths}${dots}</svg><button type="button" class="btn btn-soft btn-sm retry-map" data-retry-map hidden>배경 지도 다시 불러오기</button><a class="journey-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>`:''}<div><strong>전체 여행 동선</strong><p>${known.length===all.length?'점선은 방문 순서만 연결해요. 실제 도로와 다를 수 있어요.':hasMap?'확인된 위치만 지도에 표시해요.':'장소 위치가 확인되면 지도가 표시돼요.'}</p>${rows}</div></div>`;
       }
 
       function openRouteLocation(trip,place){
@@ -5099,6 +5114,24 @@ SOFTWARE.
         if(place)openRouteLocation(trip,place);
       });
 
+      routeSection.addEventListener('error',event=>{
+        const img=event.target;
+        if(!img.matches?.('.journey-map img'))return;
+        img.dataset.failed='';
+        img.closest('.journey-map').querySelector('[data-retry-map]').hidden=false;
+      },true);
+
+      routeSection.addEventListener('click',event=>{
+        const button=event.target.closest('[data-retry-map]');
+        if(!button)return;
+        button.hidden=true;
+        for(const old of button.closest('.journey-map').querySelectorAll('img[data-failed]')){
+          const tile=old.cloneNode(false);
+          delete tile.dataset.failed;
+          old.replaceWith(tile);
+        }
+      });
+
       function renderRouteSection() {
         const trip = getActiveTrip();
         if (!trip) {
@@ -5110,6 +5143,7 @@ SOFTWARE.
         const daysWithStops = routes.filter((r) => r.stops.length > 0);
 
         if (daysWithStops.length === 0) {
+          journeyViewport=null;
           routeSection.innerHTML = `
             <div class="section-head" style="margin-bottom:8px;">
               <div>
@@ -5183,7 +5217,8 @@ SOFTWARE.
           `;
         }).join("");
 
-        routeSection.innerHTML = `
+        const routeMarkup=document.createElement('template');
+        routeMarkup.innerHTML = `
           <div class="section-head">
             <div>
               <h2 class="section-title">네이버 지도 동선 (일정 순서)</h2>
@@ -5195,6 +5230,13 @@ SOFTWARE.
           <div class="route-day-list">${blocksHtml}</div>
         `;
 
+        const oldMap=routeSection.querySelector('.journey-map');
+        const nextMap=routeMarkup.content.querySelector('.journey-map');
+        if(oldMap&&nextMap&&oldMap.dataset.viewport===nextMap.dataset.viewport){
+          oldMap.querySelector('svg').replaceWith(nextMap.querySelector('svg'));
+          nextMap.replaceWith(oldMap);
+        }
+        routeSection.replaceChildren(routeMarkup.content);
         loadMissingLegDurations(trip);
       }
 
